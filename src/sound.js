@@ -180,6 +180,7 @@ const gameSound = (() => {
   function playCrash(voice) {
     crash.currentTime = 0;
     crash.play().catch(() => {});
+    if (!voice) return;
     // Leave room for the impact before the driver's reaction.
     reaction = voice;
     speechTimer = window.setTimeout(() => {
@@ -190,7 +191,7 @@ const gameSound = (() => {
 
   function syncEngine() {
     if (!enabled || mode !== 'running') {
-      sheep.pause();
+      if (!enabled || mode !== 'sheep-impact') sheep.pause();
       for (const [car, sound] of passingCars) stopPassingCar(car, sound);
       for (const source of bonks) source.stop();
       bonks.clear();
@@ -244,7 +245,7 @@ const gameSound = (() => {
     setHorn,
     bonk,
     bleat() {
-      if (!enabled || mode !== 'running') return;
+      if (!enabled || mode !== 'sheep-impact') return;
       sheep.currentTime = 0;
       sheep.play().catch(() => {});
     },

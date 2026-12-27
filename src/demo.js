@@ -38,12 +38,13 @@ land.onload = () => { needsRender = true; };
 
 function setMode(mode) {
   state.mode = mode;
-  if (mode === 'crashed') state.crashLine = crashLines[Math.floor(Math.random() * crashLines.length)];
+  if (mode === 'crashed' && !state.flyingSheep) state.crashLine = crashLines[Math.floor(Math.random() * crashLines.length)];
   needsRender = true;
   toggleButton.textContent = {
     ready: 'Εκκίνηση', countdown: 'Παύση', running: 'Παύση', paused: 'Συνέχεια',
-    finished: 'Ξανά', expired: 'Ξανά', crashed: 'Ξανά',
+    finished: 'Ξανά', expired: 'Ξανά', crashed: 'Ξανά', 'sheep-impact': 'Ξανά',
   }[mode];
+  toggleButton.disabled = mode === 'sheep-impact';
   raceMessage.dataset.mode = mode;
   cockpitFrame.toggleAttribute('data-crashed', mode === 'crashed');
   gameSound.setMode(mode, state.crashLine?.audio);
@@ -65,7 +66,7 @@ function reset() {
   state = {
     z: ROUTE_START, lateral: laneCenter, steer: 0, speed: 0, rpm: 850, gear: 1,
     countdown: START_COUNTDOWN, remaining: track.timeLimit, swing: 0, swingSpeed: 0,
-    nextCrossing: ROUTE_START + 95 + Math.random() * 135, sheep: null, bleatTime: 0,
+    nextCrossing: ROUTE_START + 95 + Math.random() * 135, sheep: null, flyingSheep: null,
     bollards, flyingBollards: [],
   };
   releaseAll();
@@ -90,6 +91,7 @@ function pauseRun() {
 }
 
 function toggleMode() {
+  if (state.mode === 'sheep-impact') return;
   if (isActive()) {
     pauseRun();
   } else if (state.mode === 'paused') {
@@ -102,7 +104,7 @@ function toggleMode() {
 }
 
 function shift(change) {
-  if (state.mode === 'finished' || state.mode === 'expired' || state.mode === 'crashed') return;
+  if (state.mode === 'finished' || state.mode === 'expired' || state.mode === 'crashed' || state.mode === 'sheep-impact') return;
   state.gear = clamp(state.gear + change, 1, maximumSpeed.length);
   needsRender = true;
 }
@@ -115,8 +117,7 @@ function overlapTimes(from, to, clearance) {
   return [Math.max(0, Math.min(first, second)), Math.min(1, Math.max(first, second))];
 }
 
-function updateSheep(previousZ, previousLateral, dt, impact) {
-  state.bleatTime = Math.max(0, state.bleatTime - dt);
+function updateSheep(previousZ, previousLateral, dt) {
   const duration = 2.45;
   if (!state.sheep && state.z >= state.nextCrossing && state.speed > 5) {
     // Vary the crossing time relative to the driver, leaving a gap in traffic.
@@ -133,7 +134,7 @@ function updateSheep(previousZ, previousLateral, dt, impact) {
       return;
     }
     const direction = Math.random() < .5 ? -1 : 1;
-    state.sheep = { z, direction, lane: -direction * (track.halfWidth + 1.65), elapsed: 0, hit: false };
+    state.sheep = { z, direction, lane: -direction * (track.halfWidth + 1.65), elapsed: 0, stride: 0 };
     state.nextCrossing = z + 260 + Math.random() * 240;
   }
   const sheep = state.sheep;
@@ -143,22 +144,18 @@ function updateSheep(previousZ, previousLateral, dt, impact) {
     return;
   }
   const previousLane = sheep.lane;
-  sheep.elapsed += dt * (sheep.hit ? 1.6 : 1);
+  sheep.elapsed += dt;
   const t = Math.min(1, sheep.elapsed / duration);
   const shoulder = track.halfWidth + 1.65;
   const travelled = 2 * shoulder * t * (.4 + .6 * t);
   sheep.lane = sheep.direction * (travelled - shoulder);
   sheep.stride = t < 1 ? travelled * 4.5 : 0;
-  if (sheep.hit) return;
-
   // Both the sheep and the bumper can move through the contact area in one frame.
   const [enter, leave] = overlapTimes(sheep.z - previousZ - 1, sheep.z - state.z - 1, 1.6);
   const [sideEnter, sideLeave] = overlapTimes(previousLane - previousLateral, sheep.lane - state.lateral, 1.55);
   const contact = Math.max(enter, sideEnter);
-  if (contact <= Math.min(leave, sideLeave) && contact < impact) {
-    sheep.hit = true;
-    state.bleatTime = 1.6;
-    gameSound.bleat();
+  if (contact <= Math.min(leave, sideLeave)) {
+    return { time: contact, lane: lerp(previousLane, sheep.lane, contact) };
   }
 }
 
@@ -236,9 +233,10 @@ function update(dt) {
       if (!car.pickup) car.bus = !car.bus;
     }
   }
-  updateBollards(previousZ, previousLateral, dt, impact);
-  updateSheep(previousZ, previousLateral, dt, impact);
-  return impact;
+  const contact = updateSheep(previousZ, previousLateral, dt);
+  const sheepHit = contact && contact.time < impact ? contact : null;
+  updateBollards(previousZ, previousLateral, dt, sheepHit?.time ?? impact);
+  return { impact, sheepHit };
 }
 
 function stopRun(mode) {
@@ -251,6 +249,13 @@ function stopRun(mode) {
 function advance(now) {
   let elapsed = Math.max(0, (now - previousTime) / 1000);
   previousTime = Math.max(previousTime, now);
+  if (state.mode === 'sheep-impact') {
+    const sheep = state.flyingSheep;
+    sheep.age = Math.min(SHEEP_FLIGHT_DURATION, sheep.age + elapsed);
+    needsRender = true;
+    if (sheep.age === SHEEP_FLIGHT_DURATION) setMode('crashed');
+    return;
+  }
   if (state.mode === 'countdown') {
     const waiting = Math.min(elapsed, state.countdown);
     state.countdown -= waiting;
@@ -265,19 +270,33 @@ function advance(now) {
   const dt = Math.min(available, .05);
   const previousZ = state.z;
   const previousLateral = state.lateral;
-  const impact = update(dt);
+  const { impact, sheepHit } = update(dt);
   state.remaining -= available;
   needsRender = true;
 
   const finish = ROUTE_START + track.length;
   const finishTime = state.z >= finish ? (finish - previousZ) / (state.z - previousZ) : Infinity;
-  const fraction = Math.min(impact, finishTime);
+  const collision = sheepHit?.time ?? impact;
+  const fraction = Math.min(collision, finishTime);
   if (fraction <= 1) {
     // Charge only the part of the final step before contact or the finish line.
     state.remaining += dt * (1 - fraction);
     state.lateral = lerp(previousLateral, state.lateral, fraction);
-    state.z = impact <= finishTime ? lerp(previousZ, state.z, fraction) : finish;
-    stopRun(impact <= finishTime ? 'crashed' : 'finished');
+    state.z = collision <= finishTime ? lerp(previousZ, state.z, fraction) : finish;
+    if (finishTime < collision) {
+      stopRun('finished');
+    } else if (sheepHit) {
+      state.flyingSheep = {
+        ...state.sheep, stride: 0, lane: sheepHit.lane, age: 0, forward: 5 + .15 * state.speed,
+        // Keep the launch visible above the dashboard even at bumper distance.
+        z: Math.max(state.sheep.z, state.z + 4),
+      };
+      state.sheep = null;
+      stopRun('sheep-impact');
+      gameSound.bleat();
+    } else {
+      stopRun('crashed');
+    }
   } else if (state.remaining === 0) {
     stopRun('expired');
   }
@@ -297,11 +316,11 @@ function renderHud() {
   clock.toggleAttribute('data-urgent', state.remaining <= 10);
 
   let message = '';
-  if (state.mode === 'running' && state.bleatTime > 0) message = 'Μπεεεεεε!';
+  if (state.mode === 'sheep-impact') message = 'Μπεεεεεε!';
   if (state.mode === 'countdown') message = String(Math.ceil(state.countdown));
   if (state.mode === 'paused') message = 'Παύση';
   if (state.mode === 'expired') message = 'Ο χρόνος τελείωσε';
-  if (state.mode === 'crashed') message = `«${state.crashLine.text}»`;
+  if (state.mode === 'crashed') message = state.flyingSheep ? 'Έχασες! Χτύπησες ένα πρόβατο.' : `«${state.crashLine.text}»`;
   if (state.mode === 'finished') {
     const centiseconds = Math.round((track.timeLimit - state.remaining) * 100);
     const time = formatTime(Math.floor(centiseconds / 100));
@@ -417,7 +436,7 @@ function enableControls() {
 function showWelcome() {
   const main = document.querySelector('main');
   const dialog = document.querySelector('#welcome');
-  const key = 'lost-drive-voak-disclaimer-v1';
+  const key = 'lost-drive-voak-disclaimer-v2';
 
   function unlock() {
     main.inert = false;

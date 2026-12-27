@@ -6,6 +6,7 @@ const ROUTE_START = 27;
 const FOCAL_LENGTH = 224;
 const CAMERA_HEIGHT = 1.42;
 const SEA_HORIZON_OFFSET = 23;
+const SHEEP_FLIGHT_DURATION = 1;
 
 const land = new Image();
 land.src = document.querySelector('#view').dataset.coast || 'assets/cretan-coast.png';
@@ -244,14 +245,19 @@ function drawSheep(ctx, x, y, tilt) {
 }
 
 function drawCrossingSheep(ctx, p, sheep, halfWidth) {
-  const { direction, lane, stride } = sheep;
+  const { direction, lane, stride, height, tilt } = sheep;
   const step = Math.sin(stride);
-  const jump = Math.max(0, 1 - ((lane - halfWidth - .84) / .8) ** 2);
+  const jump = height === undefined ? Math.max(0, 1 - ((lane - halfWidth - .84) / .8) ** 2) : 0;
   ctx.save();
   ctx.translate(p.x + lane * p.scale, p.y);
   ctx.scale(direction * p.scale / 100, p.scale / 100);
   roundRect(ctx, -66, -4, 137, 10, 5, '#251e1a60');
-  ctx.translate(0, -jump * 48 - 5 * Math.abs(step));
+  ctx.translate(0, -(height ?? 0) * 100 - jump * 48 - 5 * Math.abs(step));
+  if (tilt) {
+    ctx.translate(0, -55);
+    ctx.rotate(tilt);
+    ctx.translate(0, 55);
+  }
   for (const side of [-1, 1]) {
     for (const depth of [-1, 1]) {
       const hip = side * 33 + depth * 6;
@@ -546,4 +552,12 @@ function drawRoad(ctx, state, traffic, track, rearView = false) {
     }
   }
   drawFlyingBollards(ctx, state, project, direction);
+  if (!rearView && state.flyingSheep) {
+    const sheep = state.flyingSheep;
+    const t = sheep.age;
+    const height = 4.905 * t * (SHEEP_FLIGHT_DURATION - t);
+    const tilt = 2 * Math.PI * t / SHEEP_FLIGHT_DURATION;
+    const lane = sheep.lane + sheep.direction * 2 * t;
+    drawCrossingSheep(ctx, project(sheep.z + sheep.forward * t), { ...sheep, lane, height, tilt }, halfWidth);
+  }
 }

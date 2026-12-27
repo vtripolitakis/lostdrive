@@ -29,6 +29,7 @@ button {
 button:hover, select:hover { border-color: var(--accent); }
 button:focus-visible, select:focus-visible { outline: 2px solid #fff3da; outline-offset: 3px; }
 button[aria-pressed="true"], #toggle, #accept { background: var(--accent); color: #24211a; border-color: var(--accent); }
+#toggle:disabled { opacity: .65; cursor: default; }
 body:has(#welcome[open]) { overflow: hidden; }
 #welcome {
   width: min(32rem, 100% - 24px); max-height: calc(100dvh - 24px); padding: 0;
@@ -72,7 +73,7 @@ canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
 #race-message:not(:empty) { padding: .38em .74em; border: 1px solid #a48b6d; border-radius: 6px; background: #171d1cf2; color: #fff1d9;
   font: 700 clamp(1.05rem, 3.5vw, 2rem) Georgia, serif; text-align: center; }
 #race-message[data-mode="countdown"]:not(:empty) { min-width: 2.25ch; padding: .15em .42em; color: var(--accent); font-size: clamp(2rem, 8vw, 5rem); }
-#race-message[data-mode="running"]:not(:empty) {
+#race-message[data-mode="sheep-impact"]:not(:empty) {
   position: absolute; bottom: 4%; left: 50%; transform: translateX(-50%) rotate(-5deg);
   background: #fff3d4; color: #302925; border: 2px solid #302925; border-radius: 50%;
   box-shadow: .1em .12em #302925; font-style: italic;
