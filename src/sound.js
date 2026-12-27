@@ -3,11 +3,14 @@
 const gameSound = (() => {
   const button = document.querySelector('#sound');
   const crash = new Audio('assets/crash.wav');
+  const sheep = new Audio('assets/bleat.wav');
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
   let context;
   let engineBuffer;
   let trafficBuffer;
   const passingCars = new Map();
+  let bonkBuffer;
+  const bonks = new Set();
   let engineGain;
   let engine;
   let horn;
@@ -139,6 +142,34 @@ const gameSound = (() => {
     horn = { gain, tones, start };
   }
 
+  function makeBonkBuffer() {
+    // A hollow plastic knock followed by a springy downward pitch bend.
+    const rate = 24000;
+    const buffer = context.createBuffer(1, rate * .22, rate);
+    const samples = buffer.getChannelData(0);
+    let phase = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / rate;
+      phase += 2 * Math.PI * (95 + 370 * Math.exp(-42 * t)) / rate;
+      const thud = Math.sin(phase) + .4 * Math.sin(phase * 2.45);
+      const tap = Math.sin(2 * Math.PI * 920 * t) * Math.exp(-120 * t);
+      samples[i] = Math.min(1, t * 800) * (.22 * thud * Math.exp(-24 * t) + .09 * tap);
+    }
+    return buffer;
+  }
+
+  function bonk() {
+    if (!enabled || mode !== 'running' || !context) return;
+    bonkBuffer ??= makeBonkBuffer();
+    const source = context.createBufferSource();
+    source.buffer = bonkBuffer;
+    source.playbackRate.value = .87 + Math.random() * .28;
+    source.connect(context.destination);
+    bonks.add(source);
+    source.onended = () => bonks.delete(source);
+    source.start();
+  }
+
   function stopCrash() {
     crash.pause();
     window.clearTimeout(speechTimer);
@@ -159,7 +190,10 @@ const gameSound = (() => {
 
   function syncEngine() {
     if (!enabled || mode !== 'running') {
+      sheep.pause();
       for (const [car, sound] of passingCars) stopPassingCar(car, sound);
+      for (const source of bonks) source.stop();
+      bonks.clear();
     }
     const active = mode === 'countdown' || mode === 'running';
     if (!enabled || !active) {
@@ -208,6 +242,12 @@ const gameSound = (() => {
 
   return {
     setHorn,
+    bonk,
+    bleat() {
+      if (!enabled || mode !== 'running') return;
+      sheep.currentTime = 0;
+      sheep.play().catch(() => {});
+    },
     updateTraffic,
     setMode(nextMode, voice) {
       mode = nextMode;

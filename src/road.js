@@ -125,10 +125,12 @@ function drawChevrons(ctx, x, y, scale, direction) {
   ctx.restore();
 }
 
-function drawBollard(ctx, { x, y, scale }) {
+function drawBollard(ctx, { x, y, scale }, airborne = false) {
   const width = Math.max(.8, .115 * scale);
-  ctx.fillStyle = '#352f294d';
-  ctx.fillRect(x - width, y - .035 * scale, width * 3.2, .07 * scale);
+  if (!airborne) {
+    ctx.fillStyle = '#352f294d';
+    ctx.fillRect(x - width, y - .035 * scale, width * 3.2, .07 * scale);
+  }
   ctx.fillStyle = '#ac3d17';
   ctx.fillRect(x - width, y - .065 * scale, width * 2, .075 * scale);
   ctx.fillStyle = '#ff6418';
@@ -139,6 +141,25 @@ function drawBollard(ctx, { x, y, scale }) {
   ctx.fillStyle = '#fff6db';
   for (const height of [.78, .59, .4]) {
     ctx.fillRect(x - width / 2, y - height * scale, width, .085 * scale);
+  }
+}
+
+function drawFlyingBollards(ctx, state, project, direction) {
+  for (const post of state.flyingBollards) {
+    const t = post.age;
+    // Drag slows the lightweight tube, letting the car overtake it mid-flight.
+    const z = post.z + post.forward * (1 - Math.exp(-.8 * t)) / .8;
+    if (direction * (z - state.z) < .9) continue;
+    const { x, y, scale } = project(z);
+    const height = t * (post.lift - 4.905 * t);
+    const centre = x + post.sideways * t * scale;
+    ctx.fillStyle = '#352f2944';
+    ctx.fillRect(centre - .18 * scale, y, .36 * scale, .045 * scale);
+    ctx.save();
+    ctx.translate(centre, y - (height + .44) * scale);
+    ctx.rotate(post.spin * t);
+    drawBollard(ctx, { x: 0, y: .44 * scale, scale }, true);
+    ctx.restore();
   }
 }
 
@@ -475,10 +496,10 @@ function drawRoad(ctx, state, traffic, track, rearView = false) {
     if (track.bollards.some(([start, end]) => midpoint >= start && midpoint < end)) {
       strip(ctx, '#f4dfb6', near, far, -.23, -.13);
       strip(ctx, '#f4dfb6', near, far, .13, .23);
-      if (metres % 6 === 0) drawBollard(ctx, far);
     } else if (section % 4 < 2) {
       strip(ctx, '#e9cfa2', near, far, -.065, .065);
     }
+    if (state.bollards.has(far.z)) drawBollard(ctx, far);
 
     for (let row = 0; !rearView && row < 2; row++) {
       const from = Math.max(near.z, finish - 2 + row);
@@ -524,4 +545,5 @@ function drawRoad(ctx, state, traffic, track, rearView = false) {
       drawTrafficCar(ctx, p.x + car.lane * p.scale, p.y, p.scale, car, car.direction !== direction);
     }
   }
+  drawFlyingBollards(ctx, state, project, direction);
 }
