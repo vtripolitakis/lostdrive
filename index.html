@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lost Drive</title>
+  <link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Lost <span>Drive</span></h1>
+      <div class="actions">
+        <button id="restart" class="secondary" type="button" aria-label="Επαναφορά διαδρομής" title="Επαναφορά (R)">↺</button>
+        <button id="toggle" type="button">Εκκίνηση</button>
+      </div>
+    </header>
+    <div class="track-picker">
+      <label for="track">Πίστα</label>
+      <select id="track"></select>
+    </div>
+    <section class="frame" aria-label="Θέση οδηγού">
+      <canvas id="view" width="960" height="540" aria-label="Δρόμος και ταμπλό του φανταστικού Vela 82 GT"></canvas>
+      <div class="run">
+        <span id="trip"></span>
+        <span id="clock" role="timer" aria-label="Χρόνος που απομένει"></span>
+      </div>
+      <div class="race-overlay">
+        <div id="race-message" role="status" aria-atomic="true"></div>
+      </div>
+    </section>
+    <div class="controls" aria-label="Χειριστήρια">
+      <div class="control-group">
+        <button data-control="left" aria-label="Στρίψε αριστερά">←</button>
+        <button data-control="right" aria-label="Στρίψε δεξιά">→</button>
+        <button data-control="brake">Φρένο</button>
+        <button data-control="throttle">Γκάζι</button>
+      </div>
+      <div class="control-group">
+        <button data-shift="-1" aria-label="Κατέβασε σχέση">−</button>
+        <button data-shift="1" aria-label="Ανέβασε σχέση">+</button>
+      </div>
+    </div>
+    <p class="keys"><kbd>↑↓</kbd> Γκάζι / φρένο <span>·</span> <kbd>←→</kbd> Τιμόνι <span>·</span> <kbd>Q E</kbd> Σχέσεις <span>·</span> <kbd>Space</kbd> Παύση</p>
+  </main>
+  <script defer src="src/drawing.js"></script>
+  <script defer src="src/tracks.js"></script>
+  <script defer src="src/road.js"></script>
+  <script defer src="src/cockpit.js"></script>
+  <script defer src="src/demo.js"></script>
+</body>
+</html>
