@@ -222,6 +222,42 @@ function drawSheep(ctx, x, y, tilt) {
   ctx.restore();
 }
 
+function drawCrossingSheep(ctx, p, sheep, halfWidth) {
+  const { direction, lane, stride } = sheep;
+  const step = Math.sin(stride);
+  const jump = Math.max(0, 1 - ((lane - halfWidth - .84) / .8) ** 2);
+  ctx.save();
+  ctx.translate(p.x + lane * p.scale, p.y);
+  ctx.scale(direction * p.scale / 100, p.scale / 100);
+  roundRect(ctx, -66, -4, 137, 10, 5, '#251e1a60');
+  ctx.translate(0, -jump * 48 - 5 * Math.abs(step));
+  for (const side of [-1, 1]) {
+    for (const depth of [-1, 1]) {
+      const hip = side * 33 + depth * 6;
+      const phase = side * depth;
+      const hoof = hip + 18 * phase * step;
+      const lift = (stride ? Math.max(0, phase * Math.cos(stride)) * 14 : 0) + jump * 12;
+      line(ctx, depth < 0 ? '#554942' : '#312827', 9, hip, -39, hoof, -4 - lift);
+      line(ctx, '#251f20', 7, hoof - 4, -4 - lift, hoof + 7, -4 - lift);
+    }
+  }
+  roundRect(ctx, -63, -87, 118, 63, 31, '#d4bea0');
+  for (const x of [-50, -26, 0, 26]) {
+    roundRect(ctx, x - 17, -96 + (x === -50 ? 10 : 0), 46, 63, 22, '#fff3d4');
+  }
+  roundRect(ctx, -74, -70, 19, 23, 9, '#fff3d4');
+  ctx.translate(51, -74 + 3 * step);
+  ctx.rotate(-.25);
+  roundRect(ctx, -16, -24, 40, 50, 17, '#302925');
+  polygon(ctx, '#302925', [[-10, -13], [-41, -19], [-32, -5], [-12, 0]]);
+  roundRect(ctx, -30, -10, 8, 11, 2, '#efa935');
+  roundRect(ctx, -22, -32, 43, 16, 8, '#fff3d4');
+  roundRect(ctx, 3, -9, 12, 12, 6, '#fffaf0');
+  roundRect(ctx, 8, -7, 6, 8, 3, '#181717');
+  roundRect(ctx, 7, 12, 19, 11, 5, '#b78672');
+  ctx.restore();
+}
+
 function drawOliveHarvester(ctx, x, tilt) {
   ctx.save();
   ctx.translate(x, -91);
@@ -290,16 +326,61 @@ function drawPickup(ctx, car, facingDriver) {
     ctx.fillStyle = car.paint;
     ctx.fillRect(-98, -91, 196, 55);
     line(ctx, '#ffe4bd', 4, -96, -90, 96, -90);
-    line(ctx, '#242624', 6, -14, -77, 14, -77);
+    line(ctx, '#242624', 4, -14, -85, 14, -85);
     ctx.fillStyle = '#bc3d29';
     ctx.fillRect(-96, -86, 21, 43);
     ctx.fillRect(75, -86, 21, 43);
-    line(ctx, '#6d665c', 3, -71, -48, 71, -48);
+    line(ctx, '#6d665c', 3, -71, -44, 71, -44);
+    drawCreteSticker(ctx, 0, -65, .78);
   }
   ctx.fillStyle = '#353630';
   ctx.fillRect(-99, -42, 198, 16);
   ctx.fillStyle = '#f6dfb4';
   ctx.fillRect(-23, -42, 46, 12);
+}
+
+function drawCoach(ctx, facingDriver) {
+  ctx.scale(.01, .01);
+  const cream = '#fff0cc';
+  const green = '#156257';
+  const trim = '#163335';
+  ctx.fillStyle = '#222526';
+  ctx.fillRect(-111, -54, 35, 54);
+  ctx.fillRect(76, -54, 35, 54);
+  roundRect(ctx, -85, -335, 170, 29, 10, '#c6bda8');
+  roundRect(ctx, -124, -325, 248, 297, 24, cream, trim);
+  roundRect(ctx, -124, -95, 248, 76, 11, green);
+  roundRect(ctx, -117, -313, 234, 183, 19, '#1d2729');
+  const base = facingDriver ? -139 : -175;
+  roundRect(ctx, -109, -259, 218, base + 259, 9, '#35565c');
+  polygon(ctx, '#799694', [[-99, -257], [65, -257], [-72, base - 18], [-108, base - 18], [-108, -248]]);
+  polygon(ctx, '#b4c5b866', [[72, -257], [103, -257], [-14, base - 18], [-45, base - 18]]);
+  label(ctx, 'ΚΤΕΛ', 0, -285, '#ffc45a', 44, 'center', 900);
+  if (facingDriver) {
+    for (const side of [-1, 1]) {
+      line(ctx, trim, 8, side * 108, -260, side * 141, -250);
+      roundRect(ctx, side * 140 - 10, -254, 20, 52, 7, trim);
+      line(ctx, '#222e30', 5, side * 94, -140, side * 22, -166);
+    }
+    roundRect(ctx, 50, -203, 30, 35, 14, '#213437');
+    roundRect(ctx, 36, -174, 60, 34, 15, '#213437');
+    line(ctx, trim, 5, 0, -260, 0, -137);
+  } else {
+    label(ctx, 'ΚΡΗΤΗΣ', 0, -151, cream, 25, 'center', 700);
+  }
+  polygon(ctx, green, [[-124, -120], [0, -94], [124, -120], [124, -81], [-124, -81]]);
+  line(ctx, '#f4ab45', 6, -124, -109, 0, -84);
+  line(ctx, '#f4ab45', 6, 0, -84, 124, -109);
+  for (const side of [-1, 1]) {
+    const x = side * 91;
+    roundRect(ctx, x - 26, -76, 52, 30, 6, trim);
+    roundRect(ctx, x - 21, -71, 42, 18, 5, facingDriver ? '#fff7b9' : '#f14229');
+    roundRect(ctx, x - 11, -320, 22, 7, 3, '#ef9d37');
+  }
+  for (let y = -68; y < -45; y += 9) line(ctx, trim, 5, -50, y, 50, y);
+  roundRect(ctx, -121, -40, 242, 19, 6, '#303938');
+  ctx.fillStyle = cream;
+  ctx.fillRect(-25, -39, 50, 14);
 }
 
 function drawTrafficCar(ctx, x, y, scale, car, facingDriver) {
@@ -309,8 +390,9 @@ function drawTrafficCar(ctx, x, y, scale, car, facingDriver) {
   ctx.scale(scale, scale);
   ctx.fillStyle = '#211e1d70';
   ctx.fillRect(-1.05, -.13, 2.1, .2);
-  if (car.pickup) {
-    drawPickup(ctx, car, facingDriver);
+  if (car.pickup || car.bus) {
+    if (car.bus) drawCoach(ctx, facingDriver);
+    else drawPickup(ctx, car, facingDriver);
     ctx.restore();
     return;
   }
@@ -432,6 +514,10 @@ function drawRoad(ctx, state, traffic, track, rearView = false) {
     if (section % 9 === 0) drawRock(ctx, far.x - (7 + section % 7) * far.scale, far.y - .85 * far.scale, far.scale, section % 2);
     if (section % 10 === 3 || section % 17 === 7) drawTree(ctx, far.x - (8 + section % 8) * far.scale, far.y - .85 * far.scale, far.scale, section % 2);
     if (!rearView && section % 55 === 8) drawChevrons(ctx, far.x + (right + 1.42) * far.scale, far.y + far.scale * .12, far.scale, Math.sign(slopeAt(bend, far.z + 12) - slopeAt(bend, far.z)) || -1);
+    const sheep = state.sheep;
+    if (sheep && direction * (sheep.z - near.z) >= 0 && direction * (sheep.z - far.z) < 0) {
+      drawCrossingSheep(ctx, project(sheep.z), sheep, halfWidth);
+    }
     for (const car of traffic) {
       if (direction * (car.z - near.z) < 0 || direction * (car.z - far.z) >= 0) continue;
       const p = project(car.z);

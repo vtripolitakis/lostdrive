@@ -157,9 +157,10 @@ const CRETE_OUTLINE = [
   [-46.0, 3.2], [-48.1, 3.3], [-49.0, 3.1], [-49.2, 2.2], [-50.2, 1.9], [-51.5, 0.7],
 ];
 
-function drawCreteSticker(ctx) {
+function drawCreteSticker(ctx, x, y, scale = 1) {
   ctx.save();
-  ctx.translate(877, 450);
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
   ctx.rotate(-.035);
   roundRect(ctx, -60, -22, 122, 48, 14, '#171512a0');
   roundRect(ctx, -61, -24, 122, 48, 14, '#f5e1b5');
@@ -246,7 +247,7 @@ function drawDashboard(ctx, state) {
   arc(ctx, 783, 451, 9, 0, Math.PI * 2, '#8a7b65', 2);
   arc(ctx, 783, 451, 5, 0, Math.PI * 2, '#39372f', 6);
 
-  drawCreteSticker(ctx);
+  drawCreteSticker(ctx, 877, 450);
   drawWheel(ctx, state.steer);
   const edge = gradient(ctx, 508, 540, [[0, '#10111000'], [1, '#1011107f']]);
   ctx.fillStyle = edge;

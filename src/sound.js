@@ -89,7 +89,7 @@ const gameSound = (() => {
       const direction = ahead / Math.max(distance, 1);
       const speed = car.speed * car.direction;
       const doppler = (343 + player.speed * direction) / (343 + speed * direction);
-      const pitch = (car.pickup ? 2.15 : 2.85) * doppler ** 1.8;
+      const pitch = (car.bus ? 1.45 : car.pickup ? 2.15 : 2.85) * doppler ** 1.8;
       const intensity = clamp(Math.abs(player.speed - speed) / 35, 0, 1);
       const volume = (.18 + 1.2 * intensity) * (1 - distance / 36) / (1 + (distance / 7) ** 2);
       if (!sound) {

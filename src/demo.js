@@ -22,8 +22,8 @@ const crashLines = [
 const baseTraffic = [
   { z: 29, direction: 1, speed: 10.5, paint: '#e2d6bb', pickup: true, oliveHarvester: true },
   { z: 58, direction: -1, speed: 14.5, paint: '#537972', pickup: true },
-  { z: 127, direction: 1, speed: 12, paint: '#688787' },
-  { z: 195, direction: -1, speed: 11, paint: '#a88054' },
+  { z: 127, direction: 1, speed: 12, paint: '#688787', bus: false },
+  { z: 195, direction: -1, speed: 11, paint: '#a88054', bus: true },
 ];
 const inputs = { left: new Set(), right: new Set(), throttle: new Set(), brake: new Set(), horn: new Set() };
 const controlButtons = new Map();
@@ -61,6 +61,7 @@ function reset() {
   state = {
     z: ROUTE_START, lateral: laneCenter, steer: 0, speed: 0, rpm: 850, gear: 1,
     countdown: START_COUNTDOWN, remaining: track.timeLimit, swing: 0, swingSpeed: 0,
+    nextCrossing: ROUTE_START + 95 + Math.random() * 135, sheep: null,
   };
   releaseAll();
   setMode('ready');
@@ -109,6 +110,41 @@ function overlapTimes(from, to, clearance) {
   return [Math.max(0, Math.min(first, second)), Math.min(1, Math.max(first, second))];
 }
 
+function updateSheep(dt) {
+  const duration = 2.45;
+  if (!state.sheep && state.z >= state.nextCrossing && state.speed > 5) {
+    // Choose a clear gap and let the sheep reach the opposite verge before the driver.
+    const z = state.z + Math.max(42, state.speed * duration);
+    if (z > ROUTE_START + track.length - 35) return;
+    const metres = z - ROUTE_START;
+    const blocked = track.bollards.some(([a, b]) => metres >= a - 4 && metres <= b + 4)
+      || traffic.some(car => {
+        const arrival = (z - car.z) / (car.speed * car.direction);
+        return arrival > -.4 && arrival < duration + .4;
+      });
+    if (blocked) {
+      state.nextCrossing = state.z + 24;
+      return;
+    }
+    state.sheep = { z, direction: Math.random() < .5 ? -1 : 1, startZ: state.z, elapsed: 0 };
+    state.nextCrossing = z + 260 + Math.random() * 240;
+  }
+  const sheep = state.sheep;
+  if (!sheep) return;
+  if (state.z > sheep.z + 40) {
+    state.sheep = null;
+    return;
+  }
+  // Start at a trot, then bound across. Keep moving even if the driver brakes.
+  sheep.elapsed += dt;
+  const approach = (state.z - sheep.startZ) / (sheep.z - sheep.startZ - 2);
+  const t = Math.min(1, Math.max(sheep.elapsed / duration, approach));
+  const shoulder = track.halfWidth + 1.65;
+  const travelled = 2 * shoulder * t * (.4 + .6 * t);
+  sheep.lane = sheep.direction * (travelled - shoulder);
+  sheep.stride = t < 1 ? travelled * 4.5 : 0;
+}
+
 function update(dt) {
   const previousZ = state.z;
   const previousLateral = state.lateral;
@@ -144,14 +180,17 @@ function update(dt) {
     car.z += car.speed * car.direction * dt;
     const distance = car.z - state.z;
     // Test both axes over the frame, before recycling distant traffic.
-    const [longStart, longEnd] = overlapTimes(previousDistance, distance, 3.1);
-    const [sideStart, sideEnd] = overlapTimes(car.lane - previousLateral, car.lane - state.lateral, 1.4);
+    const [longStart, longEnd] = overlapTimes(previousDistance, distance, car.bus ? 5.8 : 3.1);
+    const [sideStart, sideEnd] = overlapTimes(car.lane - previousLateral, car.lane - state.lateral, car.bus ? 1.65 : 1.4);
     const contact = Math.max(longStart, sideStart);
     if (contact <= Math.min(longEnd, sideEnd)) impact = Math.min(impact, contact);
     if (car.z < state.z - 65 || car.z > state.z + 580) {
       car.z = state.z + 171 + index * 62;
+      // Alternate saloons and coaches offscreen without changing the pickup ratio.
+      if (!car.pickup) car.bus = !car.bus;
     }
   }
+  updateSheep(dt);
   return impact;
 }
 
