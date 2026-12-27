@@ -28,7 +28,33 @@ button {
 }
 button:hover, select:hover { border-color: var(--accent); }
 button:focus-visible, select:focus-visible { outline: 2px solid #fff3da; outline-offset: 3px; }
-button[aria-pressed="true"], #toggle { background: var(--accent); color: #24211a; border-color: var(--accent); }
+button[aria-pressed="true"], #toggle, #accept { background: var(--accent); color: #24211a; border-color: var(--accent); }
+body:has(#welcome[open]) { overflow: hidden; }
+#welcome {
+  width: min(32rem, 100% - 24px); max-height: calc(100dvh - 24px); padding: 0;
+  color: var(--paper); background: #1c2320; border: 1px solid #67594b; border-radius: 12px;
+  box-shadow: 0 24px 80px #0009; overscroll-behavior: contain;
+}
+#welcome::backdrop { background: #090f0dda; }
+#welcome::before {
+  content: ""; display: block; height: clamp(68px, 16dvh, 124px);
+  background: url(../assets/cretan-coast.png) center 46% / cover; border-bottom: 2px solid var(--accent);
+}
+.welcome-content { padding: clamp(16px, 5vw, 28px); }
+#welcome h2, #farewell h2 {
+  margin: 0; font: 600 clamp(1.45rem, 5vw, 2rem)/1.15 Georgia, serif; letter-spacing: -.025em; outline: none;
+}
+#welcome p, #farewell p { line-height: 1.55; margin: .85em 0 0; }
+#welcome strong, #farewell h2 { color: var(--accent); }
+#welcome .actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 24px; }
+#farewell { padding: 35svh 20px 20px; text-align: center; }
+@media (max-width: 380px) {
+  #welcome button { width: 100%; }
+}
+@media (max-height: 470px) {
+  #welcome::before { display: none; }
+  .welcome-content { padding: 16px; }
+}
 .secondary { font-size: 1.15rem; }
 .track-picker { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--dim); font-size: .84rem; }
 select { min-width: 0; min-height: 42px; padding: 0 10px; color: var(--paper); background: #252925; border: 1px solid var(--border); border-radius: 6px; }

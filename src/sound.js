@@ -6,6 +6,8 @@ const gameSound = (() => {
   const AudioEngine = window.AudioContext || window.webkitAudioContext;
   let context;
   let engineBuffer;
+  let trafficBuffer;
+  const passingCars = new Map();
   let engineGain;
   let engine;
   let horn;
@@ -31,6 +33,74 @@ const gameSound = (() => {
     }
     engineGain = context.createGain();
     engineGain.connect(context.destination);
+  }
+
+  function makeTrafficBuffer() {
+    // Mix the engine with a band of tire noise so both shift pitch together.
+    const motor = engineBuffer.getChannelData(0);
+    const buffer = context.createBuffer(1, motor.length, 24000);
+    const samples = buffer.getChannelData(0);
+    let low = 0;
+    let high = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const noise = Math.random() * 2 - 1;
+      high += .2 * (noise - high);
+      low += .055 * (noise - low);
+      samples[i] = .068 * Math.tanh(24 * motor[i]) + .17 * (high - low);
+    }
+    return buffer;
+  }
+
+  function startPassingCar() {
+    trafficBuffer ??= makeTrafficBuffer();
+    const source = context.createBufferSource();
+    source.buffer = trafficBuffer;
+    source.loop = true;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    const pan = context.createStereoPanner();
+    source.connect(gain);
+    gain.connect(pan);
+    pan.connect(context.destination);
+    source.start();
+    return { source, gain, pan };
+  }
+
+  function stopPassingCar(car, sound) {
+    sound.gain.gain.setTargetAtTime(0, context.currentTime, .008);
+    sound.source.stop(context.currentTime + .05);
+    passingCars.delete(car);
+  }
+
+  function updateTraffic(player, traffic) {
+    if (!engine || mode !== 'running') return;
+    const now = context.currentTime;
+    for (const car of traffic) {
+      const ahead = car.z - player.z;
+      const side = car.lane - player.lateral;
+      const distance = Math.hypot(ahead, side);
+      let sound = passingCars.get(car);
+      if (distance >= 36) {
+        if (sound) stopPassingCar(car, sound);
+        continue;
+      }
+
+      // Project both velocities onto the line of sight. The sign flips as we pass.
+      const direction = ahead / Math.max(distance, 1);
+      const speed = car.speed * car.direction;
+      const doppler = (343 + player.speed * direction) / (343 + speed * direction);
+      const pitch = (car.pickup ? 2.15 : 2.85) * doppler ** 1.8;
+      const intensity = clamp(Math.abs(player.speed - speed) / 35, 0, 1);
+      const volume = (.18 + 1.2 * intensity) * (1 - distance / 36) / (1 + (distance / 7) ** 2);
+      if (!sound) {
+        sound = startPassingCar();
+        sound.source.playbackRate.value = pitch;
+        passingCars.set(car, sound);
+      }
+      sound.source.playbackRate.setTargetAtTime(pitch, now, .018);
+      sound.pan.pan.setTargetAtTime(side / Math.max(distance, 1), now, .018);
+      sound.gain.gain.setTargetAtTime(volume, now, .025);
+    }
   }
 
   function resumeAudio() {
@@ -88,6 +158,9 @@ const gameSound = (() => {
   }
 
   function syncEngine() {
+    if (!enabled || mode !== 'running') {
+      for (const [car, sound] of passingCars) stopPassingCar(car, sound);
+    }
     const active = mode === 'countdown' || mode === 'running';
     if (!enabled || !active) {
       if (engine) {
@@ -135,6 +208,7 @@ const gameSound = (() => {
 
   return {
     setHorn,
+    updateTraffic,
     setMode(nextMode, voice) {
       mode = nextMode;
       syncEngine();

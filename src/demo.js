@@ -230,6 +230,7 @@ function render() {
   drawDashboard(ctx, state);
   drawMirror(ctx, state, traffic, track);
   gameSound.setRpm(state.rpm);
+  gameSound.updateTraffic(state, traffic);
   renderHud();
 }
 
@@ -262,66 +263,111 @@ function releaseControl(control, source) {
   if (control === 'horn') gameSound.setHorn(false);
 }
 
-document.addEventListener('keydown', event => {
-  if (event.target === trackSelect || event.altKey || event.ctrlKey || event.metaKey) return;
-  const control = drivingKeys[event.code];
-  if (control) {
-    event.preventDefault();
-    if (!event.repeat) pressControl(control, event.code);
-    return;
-  }
-  if (event.repeat) return;
-  if (event.code === 'Space' && !document.activeElement?.matches('button')) {
-    event.preventDefault();
-    toggleMode();
-  }
-  if (event.code === 'KeyQ') shift(-1);
-  if (event.code === 'KeyE') shift(1);
-  if (event.code === 'KeyR') reset();
-});
-document.addEventListener('keyup', event => {
-  const control = drivingKeys[event.code];
-  if (control) releaseControl(control, event.code);
-});
+function enableControls() {
+  document.addEventListener('keydown', event => {
+    if (event.target === trackSelect || event.altKey || event.ctrlKey || event.metaKey) return;
+    const control = drivingKeys[event.code];
+    if (control) {
+      event.preventDefault();
+      if (!event.repeat) pressControl(control, event.code);
+      return;
+    }
+    if (event.repeat) return;
+    if (event.code === 'Space' && !document.activeElement?.matches('button')) {
+      event.preventDefault();
+      toggleMode();
+    }
+    if (event.code === 'KeyQ') shift(-1);
+    if (event.code === 'KeyE') shift(1);
+    if (event.code === 'KeyR') reset();
+  });
+  document.addEventListener('keyup', event => {
+    const control = drivingKeys[event.code];
+    if (control) releaseControl(control, event.code);
+  });
 
-document.querySelectorAll('[data-control]').forEach(button => {
-  const control = button.dataset.control;
-  controlButtons.set(control, button);
-  button.addEventListener('pointerdown', event => {
-    event.preventDefault();
-    pressControl(control, event.pointerId);
-    if (inputs[control].has(event.pointerId)) button.setPointerCapture(event.pointerId);
+  document.querySelectorAll('[data-control]').forEach(button => {
+    const control = button.dataset.control;
+    controlButtons.set(control, button);
+    button.setAttribute('aria-pressed', 'false');
+    button.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      pressControl(control, event.pointerId);
+      if (inputs[control].has(event.pointerId)) button.setPointerCapture(event.pointerId);
+    });
+    const releaseButton = event => releaseControl(control, event.pointerId);
+    button.addEventListener('pointerup', releaseButton);
+    button.addEventListener('pointercancel', releaseButton);
+    button.addEventListener('lostpointercapture', releaseButton);
+    button.addEventListener('keydown', event => {
+      if (event.code !== 'Space' && event.code !== 'Enter') return;
+      event.preventDefault();
+      if (!event.repeat) pressControl(control, button);
+    });
+    button.addEventListener('keyup', event => {
+      if (event.code !== 'Space' && event.code !== 'Enter') return;
+      event.preventDefault();
+      releaseControl(control, button);
+    });
+    button.addEventListener('blur', () => releaseControl(control, button));
   });
-  const releaseButton = event => releaseControl(control, event.pointerId);
-  button.addEventListener('pointerup', releaseButton);
-  button.addEventListener('pointercancel', releaseButton);
-  button.addEventListener('lostpointercapture', releaseButton);
-  button.addEventListener('keydown', event => {
-    if (event.code !== 'Space' && event.code !== 'Enter') return;
-    event.preventDefault();
-    if (!event.repeat) pressControl(control, button);
+  document.querySelectorAll('[data-shift]').forEach(button => {
+    button.addEventListener('click', () => shift(Number(button.dataset.shift)));
   });
-  button.addEventListener('keyup', event => {
-    if (event.code !== 'Space' && event.code !== 'Enter') return;
-    event.preventDefault();
-    releaseControl(control, button);
+  toggleButton.addEventListener('click', () => { toggleMode(); toggleButton.blur(); });
+  document.querySelector('#restart').addEventListener('click', event => { reset(); event.currentTarget.blur(); });
+  trackSelect.addEventListener('change', () => {
+    track = TRACKS[Number(trackSelect.value)];
+    reset();
   });
-  button.addEventListener('blur', () => releaseControl(control, button));
-});
-document.querySelectorAll('[data-shift]').forEach(button => {
-  button.addEventListener('click', () => shift(Number(button.dataset.shift)));
-});
-toggleButton.addEventListener('click', () => { toggleMode(); toggleButton.blur(); });
-document.querySelector('#restart').addEventListener('click', event => { reset(); event.currentTarget.blur(); });
+  window.addEventListener('blur', pauseRun);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseRun();
+  });
+  requestAnimationFrame(frame);
+}
+
+function showWelcome() {
+  const main = document.querySelector('main');
+  const dialog = document.querySelector('#welcome');
+  const key = 'lost-drive-voak-disclaimer-v1';
+
+  function unlock() {
+    main.inert = false;
+    enableControls();
+  }
+
+  let accepted = false;
+  try {
+    accepted = localStorage.getItem(key) === 'accepted';
+  } catch {
+    // When storage is unavailable, ask again on the next visit.
+  }
+  if (accepted) return unlock();
+
+  document.querySelector('#accept').addEventListener('click', () => {
+    try {
+      localStorage.setItem(key, 'accepted');
+    } catch {
+      // Acceptance still applies to this page.
+    }
+    dialog.close();
+    unlock();
+    toggleButton.focus({ preventScroll: true });
+  }, { once: true });
+
+  document.querySelector('#decline').addEventListener('click', () => {
+    dialog.close();
+    main.hidden = true;
+    const farewell = document.querySelector('#farewell');
+    farewell.hidden = false;
+    farewell.querySelector('h2').focus();
+  });
+  dialog.addEventListener('cancel', event => event.preventDefault());
+  dialog.showModal();
+}
+
 TRACKS.forEach((entry, index) => trackSelect.add(new Option(entry.name, index)));
-trackSelect.addEventListener('change', () => {
-  track = TRACKS[Number(trackSelect.value)];
-  reset();
-});
-window.addEventListener('blur', pauseRun);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pauseRun();
-});
-
 reset();
-requestAnimationFrame(frame);
+render();
+showWelcome();

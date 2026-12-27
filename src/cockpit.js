@@ -172,7 +172,7 @@ function drawCreteSticker(ctx) {
   roundRect(ctx, -60, -22, 122, 48, 14, '#171512a0');
   roundRect(ctx, -61, -24, 122, 48, 14, '#f5e1b5');
   roundRect(ctx, -58, -21, 116, 42, 11, '#1d5062');
-  ctx.fillStyle = '#ef9556';
+  ctx.fillStyle = '#40d764';
   ctx.beginPath();
   ctx.arc(-6, -10, 7, 0, Math.PI * 2);
   ctx.fill();
