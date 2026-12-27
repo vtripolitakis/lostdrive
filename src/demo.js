@@ -6,6 +6,7 @@ const exterior = document.createElement('canvas');
 exterior.width = VIEW_WIDTH;
 exterior.height = VIEW_HEIGHT;
 const scene = exterior.getContext('2d', { alpha: false });
+const cockpitFrame = document.querySelector('.frame');
 const toggleButton = document.querySelector('#toggle');
 const trackSelect = document.querySelector('#track');
 const trip = document.querySelector('#trip');
@@ -33,9 +34,12 @@ function setMode(mode) {
   state.mode = mode;
   needsRender = true;
   toggleButton.textContent = {
-    ready: 'Εκκίνηση', countdown: 'Παύση', running: 'Παύση', paused: 'Συνέχεια', finished: 'Ξανά', expired: 'Ξανά',
+    ready: 'Εκκίνηση', countdown: 'Παύση', running: 'Παύση', paused: 'Συνέχεια',
+    finished: 'Ξανά', expired: 'Ξανά', crashed: 'Ξανά',
   }[mode];
   raceMessage.dataset.mode = mode;
+  cockpitFrame.toggleAttribute('data-crashed', mode === 'crashed');
+  gameSound.setMode(mode);
 }
 
 function releaseAll() {
@@ -45,7 +49,7 @@ function releaseAll() {
 
 function reset() {
   const laneCenter = track.halfWidth / 2;
-  traffic = baseTraffic.map(car => ({ ...car, z: car.z + ROUTE_START, lane: car.direction * laneCenter }));
+  traffic = baseTraffic.map(car => ({ ...car, z: car.z + ROUTE_START, lane: car.direction * track.halfWidth * .56 }));
   state = {
     z: ROUTE_START, lateral: laneCenter, steer: 0, speed: 0, rpm: 850, gear: 1,
     countdown: START_COUNTDOWN, remaining: track.timeLimit,
@@ -84,12 +88,22 @@ function toggleMode() {
 }
 
 function shift(change) {
-  if (state.mode === 'finished' || state.mode === 'expired') return;
+  if (state.mode === 'finished' || state.mode === 'expired' || state.mode === 'crashed') return;
   state.gear = clamp(state.gear + change, 1, maximumSpeed.length);
   needsRender = true;
 }
 
+function overlapTimes(from, to, clearance) {
+  const movement = to - from;
+  if (movement === 0) return Math.abs(from) <= clearance ? [0, 1] : [1, 0];
+  const first = (-clearance - from) / movement;
+  const second = (clearance - from) / movement;
+  return [Math.max(0, Math.min(first, second)), Math.min(1, Math.max(first, second))];
+}
+
 function update(dt) {
+  const previousZ = state.z;
+  const previousLateral = state.lateral;
   const throttle = Number(inputs.throttle.size > 0);
   const braking = Number(inputs.brake.size > 0);
   const inputSteer = Number(inputs.right.size > 0) - Number(inputs.left.size > 0);
@@ -109,18 +123,25 @@ function update(dt) {
   if (Math.abs(state.lateral) > track.halfWidth - .35) state.speed *= Math.exp(-dt * .48);
   state.rpm = lerp(state.rpm, clamp(850 + 5890 * ratio + 430 * throttle, 850, 7100), 1 - Math.exp(-dt * 11));
 
+  const rail = track.halfWidth + .4;
+  let impact = Infinity;
+  if (state.lateral >= rail) {
+    impact = previousLateral < rail ? (rail - previousLateral) / (state.lateral - previousLateral) : 0;
+  }
   for (const [index, car] of traffic.entries()) {
+    const previousDistance = car.z - previousZ;
     car.z += car.speed * car.direction * dt;
+    const distance = car.z - state.z;
+    // Test both axes over the frame, before recycling distant traffic.
+    const [longStart, longEnd] = overlapTimes(previousDistance, distance, 3.1);
+    const [sideStart, sideEnd] = overlapTimes(car.lane - previousLateral, car.lane - state.lateral, 1.4);
+    const contact = Math.max(longStart, sideStart);
+    if (contact <= Math.min(longEnd, sideEnd)) impact = Math.min(impact, contact);
     if (car.z < state.z - 65 || car.z > state.z + 580) {
       car.z = state.z + 171 + index * 62;
     }
-    const distance = car.z - state.z;
-    if (distance > .45 && distance < 3.5 && Math.abs(state.lateral - car.lane) < 1.33) {
-      state.speed *= Math.exp(-dt * 4.5);
-      state.lateral += (state.lateral > car.lane ? 1 : -1) * dt * 2.5;
-      if (car.direction < 0 && distance < 1.2) car.z = state.z - 4.6;
-    }
   }
+  return impact;
 }
 
 function stopRun(mode) {
@@ -146,17 +167,20 @@ function advance(now) {
   // Keep the race clock on real time while capping the physics step after a stalled frame.
   const dt = Math.min(available, .05);
   const previousZ = state.z;
-  update(dt);
+  const previousLateral = state.lateral;
+  const impact = update(dt);
   state.remaining -= available;
   needsRender = true;
 
   const finish = ROUTE_START + track.length;
-  if (state.z >= finish) {
-    // Charge only the part of the final step needed to reach the finish line.
-    const fraction = (finish - previousZ) / (state.z - previousZ);
+  const finishTime = state.z >= finish ? (finish - previousZ) / (state.z - previousZ) : Infinity;
+  const fraction = Math.min(impact, finishTime);
+  if (fraction <= 1) {
+    // Charge only the part of the final step before contact or the finish line.
     state.remaining += dt * (1 - fraction);
-    state.z = finish;
-    stopRun('finished');
+    state.lateral = lerp(previousLateral, state.lateral, fraction);
+    state.z = impact <= finishTime ? lerp(previousZ, state.z, fraction) : finish;
+    stopRun(impact <= finishTime ? 'crashed' : 'finished');
   } else if (state.remaining === 0) {
     stopRun('expired');
   }
@@ -179,6 +203,7 @@ function renderHud() {
   if (state.mode === 'countdown') message = String(Math.ceil(state.countdown));
   if (state.mode === 'paused') message = 'Παύση';
   if (state.mode === 'expired') message = 'Ο χρόνος τελείωσε';
+  if (state.mode === 'crashed') message = 'Τράκαρες! Η προσπάθεια χάθηκε.';
   if (state.mode === 'finished') {
     const centiseconds = Math.round((track.timeLimit - state.remaining) * 100);
     const time = formatTime(Math.floor(centiseconds / 100));
@@ -192,6 +217,7 @@ function render() {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(exterior, 0, 0, canvas.width, canvas.height);
   drawDashboard(ctx, state);
+  gameSound.setRpm(state.rpm);
   renderHud();
 }
 

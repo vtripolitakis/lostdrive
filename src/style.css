@@ -31,16 +31,35 @@ button[aria-pressed="true"], #toggle { background: var(--accent); color: #24211a
 .secondary { font-size: 1.15rem; }
 .track-picker { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--dim); font-size: .84rem; }
 select { min-width: 0; min-height: 42px; padding: 0 10px; color: var(--paper); background: #252925; border: 1px solid var(--border); border-radius: 6px; }
+#sound { margin-left: auto; }
+#sound[aria-pressed="true"] { background: #252925; color: var(--paper); border-color: #786351; }
+#sound[aria-pressed="false"] { color: var(--dim); }
 .frame { position: relative; overflow: hidden; border: 1px solid #4f534a; border-radius: 8px; background: #192323; box-shadow: 0 22px 65px #0007; }
 canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
 .run { position: absolute; inset: 5.2% 7% auto; display: flex; justify-content: space-between; gap: 8px; pointer-events: none;
   font: 600 clamp(.67rem, 1.6vw, .95rem) ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .run span { color: #fff1d9; background: #171d1cf2; border-left: 2px solid var(--accent); padding: 5px 8px; }
 #clock[data-urgent] { border-color: #ff8877; color: #ffad9e; }
-.race-overlay { position: absolute; inset: 0 0 32%; display: grid; place-items: center; padding: 20px; pointer-events: none; }
+.race-overlay { position: absolute; inset: 0 0 32%; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 12px; pointer-events: none; }
 #race-message:not(:empty) { padding: .38em .74em; border: 1px solid #a48b6d; border-radius: 6px; background: #171d1cf2; color: #fff1d9;
   font: 700 clamp(1.05rem, 3.5vw, 2rem) Georgia, serif; text-align: center; }
 #race-message[data-mode="countdown"]:not(:empty) { min-width: 2.25ch; padding: .15em .42em; color: var(--accent); font-size: clamp(2rem, 8vw, 5rem); }
+.crash-burst { display: none; padding: .75em .85em; background: #ffca72; color: #39251b; font: 900 clamp(1.35rem, 6vw, 4rem)/1 Georgia, serif;
+  clip-path: polygon(0 41%, 15% 34%, 10% 12%, 32% 21%, 42% 0, 52% 19%, 76% 5%, 77% 27%, 100% 20%, 88% 43%, 100% 54%, 83% 63%, 88% 87%, 63% 79%, 51% 100%, 41% 82%, 16% 96%, 19% 73%, 0 80%, 10% 59%);
+  transform: rotate(-8deg); }
+.frame[data-crashed] .crash-burst { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  .frame[data-crashed] canvas { animation: crash-shake .36s ease-out; }
+  .frame[data-crashed] .crash-burst { animation: crash-pop .38s ease-out; }
+}
+@keyframes crash-shake {
+  0%, 45% { transform: scale(1.04) translateX(-1%); }
+  23%, 65% { transform: scale(1.04) translateX(1%); }
+}
+@keyframes crash-pop {
+  0% { transform: scale(.35) rotate(-17deg); }
+  50% { transform: scale(1.15) rotate(4deg); }
+}
 .controls { display: none; justify-content: space-between; gap: 8px; margin-top: 12px; }
 .keys { color: var(--dim); margin: 18px 0 0; text-align: center; font-size: .83rem; }
 .keys span { color: #6f746a; padding: 0 7px; }

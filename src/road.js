@@ -5,6 +5,7 @@ const VIEW_HEIGHT = 270;
 const ROUTE_START = 27;
 const FOCAL_LENGTH = 224;
 const CAMERA_HEIGHT = 1.42;
+const SEA_HORIZON_OFFSET = 23;
 
 const land = new Image();
 land.src = document.querySelector('#view').dataset.coast || 'assets/cretan-coast.png';
@@ -38,6 +39,46 @@ function strip(ctx, color, near, far, left, right, leftDrop = 0, rightDrop = 0, 
     [far.x + right * far.scale, far.y + rightDrop * far.scale - overlap],
     [far.x + left * far.scale, far.y + leftDrop * far.scale - overlap],
   ]);
+}
+
+function coastProfile(point, right, seaHorizon) {
+  const { x, y, z, scale } = point;
+  const bankX = x + (right + 1.5) * scale;
+  const waterY = Math.max(y + 4 * scale, seaHorizon + 8 * scale);
+  const height = waterY - y;
+  const ridge = Math.sin(z * .063) + .55 * Math.cos(z * .171);
+  const crag = Math.sin(z * .357) * Math.cos(z * .11);
+  const lip = (2.1 + .6 * ridge + .38 * crag) * scale;
+  const foot = bankX + lip + height * (.65 + .22 * ridge + .09 * crag);
+  return {
+    shoulder: [bankX - 1.8 * scale, y],
+    grass: [bankX + lip, y + (.12 + .05 * ridge) * height],
+    rock: [bankX + lip + height * (.16 + .12 * crag), y + (.4 + .11 * ridge) * height],
+    ledge: [foot - (.24 + .11 * crag) * height, y + (.7 + .13 * crag) * height],
+    shore: [foot, waterY],
+  };
+}
+
+function drawCoastalBank(ctx, points, right, seaHorizon) {
+  let far = coastProfile(points.at(-1), right, seaHorizon);
+  for (let index = points.length - 2; index >= 0; index--) {
+    const near = coastProfile(points[index], right, seaHorizon);
+    const section = Math.round(points[index + 1].z / 3);
+    const light = Math.sin(section * .51) + .6 * Math.sin(section * 2.34);
+    const shade = light > .6 ? '#bf9478' : light > -.4 ? '#967e72' : '#736866';
+    const ledge = light > .25 ? '#e5b389' : '#b79479';
+
+    polygon(ctx, '#78685e', [near.shoulder, near.shore, far.shore, far.shoulder]);
+    polygon(ctx, shade, [near.grass, near.shore, far.shore, far.grass]);
+    polygon(ctx, ledge, [near.rock, near.ledge, far.shore, far.ledge]);
+    polygon(ctx, light > 0 ? '#746e53' : '#5d6046', [near.grass, near.rock, far.ledge, far.grass]);
+    polygon(ctx, '#7b805c', [near.shoulder, near.grass, far.grass, far.shoulder]);
+    if (light > .3) {
+      ctx.fillStyle = '#ebc19c';
+      ctx.fillRect(near.shore[0] - 1, near.shore[1] - .8, 1 + light * 2, .8);
+    }
+    far = near;
+  }
 }
 
 function drawTree(ctx, x, y, scale, variant) {
@@ -126,10 +167,13 @@ function drawRoad(ctx, state, traffic, track) {
   drawScenery(ctx, heading, horizon, tint);
   const spans = [];
   let previous = project(state.z + .9);
+  // The cliff can remain visible beside a bend even when the road disappears behind a crest.
+  const coast = [previous];
   let crest = previous.y;
   for (let z = (Math.floor(state.z / 3) + 1) * 3; z < state.z + 410; z += 3) {
     if (z - state.z < 1) continue;
     const next = project(z);
+    coast.push(next);
     if (next.y < crest) {
       // Clip the first visible part of a descent against the preceding hill crest.
       const amount = previous.y > crest ? (previous.y - crest) / (previous.y - next.y) : 0;
@@ -148,13 +192,13 @@ function drawRoad(ctx, state, traffic, track) {
   const left = -halfWidth;
   const right = halfWidth;
   const finish = ROUTE_START + length;
+  drawCoastalBank(ctx, coast, right, horizon + SEA_HORIZON_OFFSET);
   for (let index = spans.length - 1; index >= 0; index--) {
     const { near, far } = spans[index];
     const section = Math.floor((far.z - .1) / 3);
     const stripe = section % 2;
     strip(ctx, stripe ? '#827d60' : '#868064', near, far, -70, left, -10, 0, .8);
     strip(ctx, stripe ? '#ac997c' : '#a79577', near, far, left - 2.7, right + 1.9, -.15, .16, .8);
-    strip(ctx, stripe ? '#7d8060' : '#777c5f', near, far, right + 1.9, right + 12, .16, 5, .8);
     strip(ctx, stripe ? '#77736c' : '#74716b', near, far, left, right, 0, 0, .8);
     strip(ctx, '#bcb29c', near, far, left + .13, left + .22);
     strip(ctx, '#beb5a0', near, far, right - .22, right - .13);
@@ -172,15 +216,17 @@ function drawRoad(ctx, state, traffic, track) {
       }
     }
 
-    strip(ctx, '#555a53', near, far, right + .76, right + .89, -.54, -.54);
-    strip(ctx, '#b5aca0', near, far, right + .75, right + .91, -.68, -.68);
-    if (section % 3 === 0) {
-      const px = far.x + (right + .84) * far.scale;
-      line(ctx, '#6d6c61', clamp(far.scale * .12, 1, 8), px, far.y - far.scale * .68, px, far.y + far.scale * .06);
-      if (section % 9 === 0) {
-        ctx.fillStyle = '#e0b374';
-        ctx.fillRect(px - far.scale * .07, far.y - far.scale * .62, far.scale * .14, Math.max(.6, far.scale * .1));
-      }
+    const nearRail = near.x + (right + .84) * near.scale;
+    const farRail = far.x + (right + .84) * far.scale;
+    polygon(ctx, stripe ? '#797467' : '#817b6a', [
+      [nearRail, near.y + near.scale * .15],
+      [nearRail, near.y - near.scale * .36],
+      [farRail, far.y - far.scale * .36],
+      [farRail, far.y + far.scale * .15],
+    ]);
+    if (section % 9 === 0) {
+      ctx.fillStyle = '#e0b374';
+      ctx.fillRect(farRail - far.scale * .07, far.y - far.scale * .31, far.scale * .14, Math.max(.55, far.scale * .1));
     }
 
     if (section % 9 === 0) drawRock(ctx, far.x - (7 + section % 7) * far.scale, far.y - .85 * far.scale, far.scale, section % 2);

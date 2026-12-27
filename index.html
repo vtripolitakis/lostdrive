@@ -18,6 +18,7 @@
     <div class="track-picker">
       <label for="track">Πίστα</label>
       <select id="track"></select>
+      <button id="sound" type="button" aria-label="Ήχος παιχνιδιού" aria-pressed="true">Ήχος</button>
     </div>
     <section class="frame" aria-label="Θέση οδηγού">
       <canvas id="view" width="960" height="540" aria-label="Δρόμος και ταμπλό του φανταστικού Vela 82 GT"></canvas>
@@ -26,6 +27,7 @@
         <span id="clock" role="timer" aria-label="Χρόνος που απομένει"></span>
       </div>
       <div class="race-overlay">
+        <div class="crash-burst" aria-hidden="true">ΜΠΑΜ!</div>
         <div id="race-message" role="status" aria-atomic="true"></div>
       </div>
     </section>
@@ -47,6 +49,8 @@
   <script defer src="src/tracks.js"></script>
   <script defer src="src/road.js"></script>
   <script defer src="src/cockpit.js"></script>
+  <script defer src="assets/engine-sample.js"></script>
+  <script defer src="src/sound.js"></script>
   <script defer src="src/demo.js"></script>
 </body>
 </html>
