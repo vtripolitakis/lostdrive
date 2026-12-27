@@ -45,6 +45,31 @@
         <span id="trip"></span>
         <span id="clock" role="timer" aria-label="Χρόνος που απομένει"></span>
       </div>
+      <div class="finish-celebration" aria-hidden="true">
+        <svg class="finish-pinata" viewBox="0 0 160 144">
+          <defs>
+            <path id="pinata-shape" d="M80 23 98 57 137 63 109 90 115 129 80 111 45 129 51 90 23 63 62 57Z"/>
+            <clipPath id="pinata-outline"><use href="#pinata-shape"/></clipPath>
+            <clipPath id="pinata-left"><path d="M0 0H80L75 49 84 64 76 82 85 99 80 115V144H0Z"/></clipPath>
+            <clipPath id="pinata-right"><path d="M160 0H80L75 49 84 64 76 82 85 99 80 115V144H160Z"/></clipPath>
+            <g id="pinata-paper" clip-path="url(#pinata-outline)">
+              <use href="#pinata-shape" fill="#f9c548"/>
+              <path fill="#ff785f" d="M20 47H140V64H20Z"/>
+              <path fill="#f35c9b" d="M20 64H140V83H20Z"/>
+              <path fill="#5ccee6" d="M20 83H140V101H20Z"/>
+              <path fill="#a586ed" d="M20 101H140V131H20Z"/>
+              <path d="M20 57H140M20 76H140M20 94H140M20 114H140" fill="none"
+                    stroke="#542947" stroke-opacity=".26" stroke-width="9" stroke-dasharray="1 5"/>
+              <use href="#pinata-shape" fill="none" stroke="#583440" stroke-width="5" stroke-linejoin="round"/>
+            </g>
+          </defs>
+          <g class="pinata-swing">
+            <path d="M80 0V25" stroke="#ffe6ad" stroke-width="2"/>
+            <g class="pinata-half pinata-half--left"><use href="#pinata-paper" clip-path="url(#pinata-left)"/></g>
+            <g class="pinata-half pinata-half--right"><use href="#pinata-paper" clip-path="url(#pinata-right)"/></g>
+          </g>
+        </svg>
+      </div>
       <div class="race-overlay">
         <div class="crash-burst" aria-hidden="true">ΜΠΑΜ!</div>
         <div id="race-message" role="status" aria-atomic="true"></div>

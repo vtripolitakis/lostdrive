@@ -410,6 +410,43 @@ function drawCoach(ctx, facingDriver) {
   ctx.fillRect(-25, -39, 50, 14);
 }
 
+function drawTransferVan(ctx, facingDriver) {
+  ctx.scale(.01, .01);
+  const body = '#202429';
+  const trim = '#81c2bb';
+  ctx.fillStyle = '#191c1d';
+  ctx.fillRect(-99, -54, 27, 54);
+  ctx.fillRect(72, -54, 27, 54);
+  polygon(ctx, body, [[-106, -37], [-107, -147], [-91, -170], [-80, -198],
+    [-54, -218], [54, -218], [80, -198], [91, -170], [107, -147], [106, -37]]);
+  line(ctx, '#626d70', 4, -54, -215, 54, -215);
+  polygon(ctx, '#29494f', [[-78, -190], [-57, -205], [57, -205], [78, -190], [89, -132], [-89, -132]]);
+  polygon(ctx, '#7dadae66', [[-62, -201], [46, -201], [-7, -137], [-80, -137]]);
+  for (const side of [-1, 1]) {
+    line(ctx, body, 7, side * 88, -157, side * 114, -153);
+    roundRect(ctx, side * 116 - 10, -162, 20, 23, 5, body);
+  }
+  roundRect(ctx, -105, -49, 210, 23, 5, '#373f43');
+  roundRect(ctx, -21, -47, 42, 12, 3, '#e2dac6');
+  if (facingDriver) {
+    polygon(ctx, '#30393d', [[-98, -116], [98, -116], [72, -63], [-72, -63]]);
+    line(ctx, trim, 3, -54, -90, 54, -90);
+    for (const side of [-1, 1]) {
+      polygon(ctx, '#eef3c9', [[side * 99, -113], [side * 62, -105], [side * 74, -90], [side * 99, -97]]);
+      line(ctx, '#101618', 4, side * 67, -102, side * 83, -95);
+    }
+  } else {
+    line(ctx, '#15191d', 4, 0, -202, 0, -50);
+    for (const side of [-1, 1]) {
+      const x = side * 91;
+      roundRect(ctx, x - 8, -122, 16, 66, 5, '#da494b');
+      line(ctx, '#ffc0a4', 4, x - 6, -72, x + 6, -72);
+      line(ctx, trim, 5, side * 78, -113, side * 24, -104);
+    }
+    label(ctx, 'TRANSFER', 0, -82, '#e1f0e9', 18, 'center', 700);
+  }
+}
+
 function drawTrafficCar(ctx, x, y, scale, car, facingDriver) {
   if (scale < .52) return;
   ctx.save();
@@ -417,8 +454,9 @@ function drawTrafficCar(ctx, x, y, scale, car, facingDriver) {
   ctx.scale(scale, scale);
   ctx.fillStyle = '#211e1d70';
   ctx.fillRect(-1.05, -.13, 2.1, .2);
-  if (car.pickup || car.bus) {
+  if (car.pickup || car.bus || car.van) {
     if (car.bus) drawCoach(ctx, facingDriver);
+    else if (car.van) drawTransferVan(ctx, facingDriver);
     else drawPickup(ctx, car, facingDriver);
     ctx.restore();
     return;

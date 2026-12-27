@@ -12,6 +12,7 @@ const trackSelect = document.querySelector('#track');
 const trip = document.querySelector('#trip');
 const clock = document.querySelector('#clock');
 const raceMessage = document.querySelector('#race-message');
+const finishCelebration = document.querySelector('.finish-celebration');
 const START_COUNTDOWN = 3;
 const crashLines = [
   { text: 'Χίλιοι διαόλοι σου μπήκαν μπρε!', audio: new Audio('samples/sample2.mp3') },
@@ -24,6 +25,9 @@ const baseTraffic = [
   { z: 58, direction: -1, speed: 14.5, paint: '#537972', pickup: true },
   { z: 127, direction: 1, speed: 12, paint: '#688787', bus: false },
   { z: 195, direction: -1, speed: 11, paint: '#a88054', bus: true },
+  { z: 88, direction: 1, speed: 11.4, paint: '#a76a54', pickup: true },
+  { z: 255, direction: 1, speed: 13.5, van: true },
+  { z: 320, direction: -1, speed: 10, van: true },
 ];
 const inputs = { left: new Set(), right: new Set(), throttle: new Set(), brake: new Set(), horn: new Set() };
 const controlButtons = new Map();
@@ -47,7 +51,25 @@ function setMode(mode) {
   toggleButton.disabled = mode === 'sheep-impact';
   raceMessage.dataset.mode = mode;
   cockpitFrame.toggleAttribute('data-crashed', mode === 'crashed');
+  cockpitFrame.toggleAttribute('data-finished', mode === 'finished');
   gameSound.setMode(mode, state.crashLine?.audio);
+}
+
+function makeFinishConfetti() {
+  const colors = ['#ffca4f', '#ff7a61', '#f35c9b', '#5ccee6', '#a586ed', '#fff3d4'];
+  for (let i = 0; i < 36; i++) {
+    const piece = document.createElement('span');
+    const spread = (i / 35 - .5) * 88;
+    piece.className = 'finish-confetti';
+    piece.style.setProperty('--color', colors[i % colors.length]);
+    piece.style.setProperty('--burst-left', `${50 + spread * .58}%`);
+    piece.style.setProperty('--burst-top', `${7 + Math.random() * 16}%`);
+    piece.style.setProperty('--fall-left', `${50 + spread}%`);
+    piece.style.setProperty('--spin', `${spread * 15}deg`);
+    piece.style.setProperty('--duration', `${1.3 + Math.random() * .7}s`);
+    piece.style.setProperty('--delay', `${.65 + Math.random() * .15}s`);
+    finishCelebration.append(piece);
+  }
 }
 
 function releaseAll() {
@@ -223,14 +245,14 @@ function update(dt) {
     car.z += car.speed * car.direction * dt;
     const distance = car.z - state.z;
     // Test both axes over the frame, before recycling distant traffic.
-    const [longStart, longEnd] = overlapTimes(previousDistance, distance, car.bus ? 5.8 : 3.1);
-    const [sideStart, sideEnd] = overlapTimes(car.lane - previousLateral, car.lane - state.lateral, car.bus ? 1.65 : 1.4);
+    const [longStart, longEnd] = overlapTimes(previousDistance, distance, car.bus ? 5.8 : car.van ? 4.1 : 3.1);
+    const [sideStart, sideEnd] = overlapTimes(car.lane - previousLateral, car.lane - state.lateral, car.bus ? 1.65 : car.van ? 1.55 : 1.4);
     const contact = Math.max(longStart, sideStart);
     if (contact <= Math.min(longEnd, sideEnd)) impact = Math.min(impact, contact);
     if (car.z < state.z - 65 || car.z > state.z + 580) {
       car.z = state.z + 171 + index * 62;
-      // Alternate saloons and coaches offscreen without changing the pickup ratio.
-      if (!car.pickup) car.bus = !car.bus;
+      // Alternate saloons and coaches offscreen without changing the vans or pickups.
+      if (!car.pickup && !car.van) car.bus = !car.bus;
     }
   }
   const contact = updateSheep(previousZ, previousLateral, dt);
@@ -474,6 +496,7 @@ function showWelcome() {
 }
 
 TRACKS.forEach((entry, index) => trackSelect.add(new Option(entry.name, index)));
+makeFinishConfetti();
 reset();
 render();
 showWelcome();

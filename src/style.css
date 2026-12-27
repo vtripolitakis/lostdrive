@@ -86,9 +86,25 @@ canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
 #race-message[data-mode="crashed"]:not(:empty) {
   max-width: 32ch; font-size: clamp(.9rem, 3vw, 1.8rem); line-height: 1.2; text-wrap: balance;
 }
+.finish-celebration { display: none; position: absolute; inset: 0; pointer-events: none; }
+.frame[data-finished] .finish-celebration { display: block; }
+.frame[data-finished] .race-overlay { inset: 28% 0 12%; }
+.finish-pinata { position: absolute; top: 0; left: 50%; width: min(18%, 168px); transform: translateX(-50%); overflow: visible; }
+.finish-confetti {
+  position: absolute; left: 50%; top: 24%; width: clamp(3px, .8vw, 9px); aspect-ratio: 1.6;
+  background: var(--color); opacity: 0;
+}
+.pinata-half { transform-box: fill-box; transform-origin: center; }
+.pinata-half--left { --burst-x: -26px; --burst-turn: -27deg; --fall-x: -67px; --fall-turn: -133deg; }
+.pinata-half--right { --burst-x: 26px; --burst-turn: 27deg; --fall-x: 67px; --fall-turn: 133deg; }
+
 @media (prefers-reduced-motion: no-preference) {
   .frame[data-crashed] canvas { animation: crash-shake .36s ease-out; }
   .frame[data-crashed] .crash-burst { animation: crash-pop .38s ease-out; }
+  .finish-pinata { animation: pinata-fade .2s 1.2s forwards; }
+  .pinata-swing { animation: pinata-swing .65s ease-in-out both; }
+  .pinata-half { animation: pinata-break .62s .65s ease-out both; }
+  .finish-confetti { animation: confetti-fall var(--duration) var(--delay) ease-in forwards; }
 }
 @keyframes crash-shake {
   0%, 45% { transform: scale(1.04) translateX(-1%); }
@@ -97,6 +113,22 @@ canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
 @keyframes crash-pop {
   0% { transform: scale(.35) rotate(-17deg); }
   50% { transform: scale(1.15) rotate(4deg); }
+}
+@keyframes pinata-fade { to { opacity: 0; } }
+@keyframes pinata-swing {
+  0% { transform: translateY(-100%) rotate(-9deg); }
+  72% { transform: rotate(8deg); }
+  100% { transform: none; }
+}
+@keyframes pinata-break {
+  30% { transform: translate(var(--burst-x), -12px) rotate(var(--burst-turn)); }
+  100% { transform: translate(var(--fall-x), 70px) rotate(var(--fall-turn)); opacity: 0; }
+}
+@keyframes confetti-fall {
+  0% { opacity: 1; animation-timing-function: ease-out; }
+  25% { left: var(--burst-left); top: var(--burst-top); }
+  76% { opacity: 1; }
+  100% { left: var(--fall-left); top: 104%; transform: rotate(var(--spin)); opacity: 0; }
 }
 .controls { display: none; justify-content: space-between; gap: 8px; margin-top: 12px; }
 .keys { color: var(--dim); margin: 18px 0 0; text-align: center; font-size: .83rem; }
