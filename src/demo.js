@@ -13,14 +13,20 @@ const trip = document.querySelector('#trip');
 const clock = document.querySelector('#clock');
 const raceMessage = document.querySelector('#race-message');
 const START_COUNTDOWN = 3;
+const crashLines = [
+  { text: 'Χίλιοι διαόλοι σου μπήκαν μπρε!', audio: new Audio('samples/sample2.mp3') },
+  { text: 'Κερατωμένε κερατά, μ’ άμπωξες το κατακαυκαλίδι κι ήντα θα κάμω δα;', audio: new Audio('samples/sample1.mp3') },
+  { text: 'Σιωκουζουλάθηκες μπρε;;;', audio: new Audio('samples/sample3.mp3') },
+];
 
 const baseTraffic = [
-  { z: 29, direction: 1, speed: 10.5, paint: '#9e664d' },
-  { z: 58, direction: -1, speed: 14.5, paint: '#ada791' },
+  { z: 29, direction: 1, speed: 10.5, paint: '#e2d6bb', pickup: true, oliveHarvester: true },
+  { z: 58, direction: -1, speed: 14.5, paint: '#537972', pickup: true },
   { z: 127, direction: 1, speed: 12, paint: '#688787' },
   { z: 195, direction: -1, speed: 11, paint: '#a88054' },
 ];
-const inputs = { left: new Set(), right: new Set(), throttle: new Set(), brake: new Set() };
+const inputs = { left: new Set(), right: new Set(), throttle: new Set(), brake: new Set(), horn: new Set() };
+const controlButtons = new Map();
 const maximumSpeed = [16, 25, 34, 43, 53];
 const acceleration = [5.1, 4.2, 3.3, 2.4, 1.6];
 let track = TRACKS[0];
@@ -32,6 +38,7 @@ land.onload = () => { needsRender = true; };
 
 function setMode(mode) {
   state.mode = mode;
+  if (mode === 'crashed') state.crashLine = crashLines[Math.floor(Math.random() * crashLines.length)];
   needsRender = true;
   toggleButton.textContent = {
     ready: 'Εκκίνηση', countdown: 'Παύση', running: 'Παύση', paused: 'Συνέχεια',
@@ -39,12 +46,13 @@ function setMode(mode) {
   }[mode];
   raceMessage.dataset.mode = mode;
   cockpitFrame.toggleAttribute('data-crashed', mode === 'crashed');
-  gameSound.setMode(mode);
+  gameSound.setMode(mode, state.crashLine?.audio);
 }
 
 function releaseAll() {
   Object.values(inputs).forEach(keys => keys.clear());
-  document.querySelectorAll('[data-control]').forEach(button => button.setAttribute('aria-pressed', 'false'));
+  gameSound.setHorn(false);
+  controlButtons.forEach(button => button.setAttribute('aria-pressed', 'false'));
 }
 
 function reset() {
@@ -52,7 +60,7 @@ function reset() {
   traffic = baseTraffic.map(car => ({ ...car, z: car.z + ROUTE_START, lane: car.direction * track.halfWidth * .56 }));
   state = {
     z: ROUTE_START, lateral: laneCenter, steer: 0, speed: 0, rpm: 850, gear: 1,
-    countdown: START_COUNTDOWN, remaining: track.timeLimit,
+    countdown: START_COUNTDOWN, remaining: track.timeLimit, swing: 0, swingSpeed: 0,
   };
   releaseAll();
   setMode('ready');
@@ -69,9 +77,9 @@ function isActive() {
 
 function pauseRun() {
   advance(performance.now());
+  releaseAll();
   if (!isActive()) return;
   state.pausedMode = state.mode;
-  releaseAll();
   setMode('paused');
 }
 
@@ -118,6 +126,9 @@ function update(dt) {
   const steeringAuthority = Math.min(7.5, state.speed * .34);
   const roadCurve = (slopeAt(track.bend, state.z + 1) - slopeAt(track.bend, state.z - 1)) * .5;
   const roadDrift = roadCurve * state.speed ** 2 * .12;
+  const lean = clamp(state.steer * state.speed * .01 + roadDrift * .06, -.32, .32);
+  state.swingSpeed += ((lean - state.swing) * 55 - state.swingSpeed * 5) * dt;
+  state.swing += state.swingSpeed * dt;
   const roadside = track.halfWidth + 1;
   state.lateral = clamp(state.lateral + (state.steer * steeringAuthority - roadDrift) * dt, -roadside, roadside);
   if (Math.abs(state.lateral) > track.halfWidth - .35) state.speed *= Math.exp(-dt * .48);
@@ -203,7 +214,7 @@ function renderHud() {
   if (state.mode === 'countdown') message = String(Math.ceil(state.countdown));
   if (state.mode === 'paused') message = 'Παύση';
   if (state.mode === 'expired') message = 'Ο χρόνος τελείωσε';
-  if (state.mode === 'crashed') message = 'Τράκαρες! Η προσπάθεια χάθηκε.';
+  if (state.mode === 'crashed') message = `«${state.crashLine.text}»`;
   if (state.mode === 'finished') {
     const centiseconds = Math.round((track.timeLimit - state.remaining) * 100);
     const time = formatTime(Math.floor(centiseconds / 100));
@@ -217,6 +228,7 @@ function render() {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(exterior, 0, 0, canvas.width, canvas.height);
   drawDashboard(ctx, state);
+  drawMirror(ctx, state, traffic, track);
   gameSound.setRpm(state.rpm);
   renderHud();
 }
@@ -233,18 +245,32 @@ function frame(now) {
 const drivingKeys = {
   ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   ArrowUp: 'throttle', KeyW: 'throttle', ArrowDown: 'brake', KeyS: 'brake',
+  KeyH: 'horn',
 };
 
+function pressControl(control, source) {
+  if (state.mode === 'ready' && control !== 'horn') beginCountdown();
+  if (!isActive() && state.mode !== 'ready') return;
+  inputs[control].add(source);
+  controlButtons.get(control).setAttribute('aria-pressed', 'true');
+  if (control === 'horn') gameSound.setHorn(true);
+}
+
+function releaseControl(control, source) {
+  if (!inputs[control].delete(source) || inputs[control].size) return;
+  controlButtons.get(control).setAttribute('aria-pressed', 'false');
+  if (control === 'horn') gameSound.setHorn(false);
+}
+
 document.addEventListener('keydown', event => {
-  if (event.target === trackSelect) return;
+  if (event.target === trackSelect || event.altKey || event.ctrlKey || event.metaKey) return;
   const control = drivingKeys[event.code];
   if (control) {
     event.preventDefault();
-    if (state.mode === 'ready') beginCountdown();
-    if (isActive()) inputs[control].add(event.code);
+    if (!event.repeat) pressControl(control, event.code);
     return;
   }
-  if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.repeat) return;
   if (event.code === 'Space' && !document.activeElement?.matches('button')) {
     event.preventDefault();
     toggleMode();
@@ -255,45 +281,32 @@ document.addEventListener('keydown', event => {
 });
 document.addEventListener('keyup', event => {
   const control = drivingKeys[event.code];
-  if (control) inputs[control].delete(event.code);
+  if (control) releaseControl(control, event.code);
 });
 
 document.querySelectorAll('[data-control]').forEach(button => {
-  const activeInputs = inputs[button.dataset.control];
-  button.setAttribute('aria-pressed', 'false');
+  const control = button.dataset.control;
+  controlButtons.set(control, button);
   button.addEventListener('pointerdown', event => {
     event.preventDefault();
-    if (state.mode === 'ready') beginCountdown();
-    if (!isActive()) return;
-    button.setPointerCapture(event.pointerId);
-    activeInputs.add(event.pointerId);
-    button.setAttribute('aria-pressed', 'true');
+    pressControl(control, event.pointerId);
+    if (inputs[control].has(event.pointerId)) button.setPointerCapture(event.pointerId);
   });
-  const releaseButton = event => {
-    activeInputs.delete(event.pointerId);
-    button.setAttribute('aria-pressed', String(activeInputs.size > 0));
-  };
+  const releaseButton = event => releaseControl(control, event.pointerId);
   button.addEventListener('pointerup', releaseButton);
   button.addEventListener('pointercancel', releaseButton);
   button.addEventListener('lostpointercapture', releaseButton);
   button.addEventListener('keydown', event => {
     if (event.code !== 'Space' && event.code !== 'Enter') return;
     event.preventDefault();
-    if (state.mode === 'ready') beginCountdown();
-    if (!isActive()) return;
-    activeInputs.add(button);
-    button.setAttribute('aria-pressed', 'true');
+    if (!event.repeat) pressControl(control, button);
   });
   button.addEventListener('keyup', event => {
     if (event.code !== 'Space' && event.code !== 'Enter') return;
     event.preventDefault();
-    activeInputs.delete(button);
-    button.setAttribute('aria-pressed', 'false');
+    releaseControl(control, button);
   });
-  button.addEventListener('blur', () => {
-    activeInputs.delete(button);
-    button.setAttribute('aria-pressed', 'false');
-  });
+  button.addEventListener('blur', () => releaseControl(control, button));
 });
 document.querySelectorAll('[data-shift]').forEach(button => {
   button.addEventListener('click', () => shift(Number(button.dataset.shift)));

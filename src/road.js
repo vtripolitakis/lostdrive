@@ -125,20 +125,131 @@ function drawChevrons(ctx, x, y, scale, direction) {
   ctx.restore();
 }
 
-function drawTrafficCar(ctx, x, y, scale, car) {
+function drawSheep(ctx, x, y, tilt) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  const wool = '#fff3d4';
+  const face = '#302925';
+  roundRect(ctx, -32, -19, 64, 94, 23, '#d4bea0', face);
+  roundRect(ctx, -36, -12, 72, 65, 20, wool);
+  for (const side of [-1, 1]) {
+    polygon(ctx, face, [[side * 12, -9], [side * 40, -13], [side * 34, 1], [side * 14, 6]]);
+  }
+  ctx.fillStyle = '#e9a32d';
+  ctx.fillRect(29, -3, 7, 9);
+  roundRect(ctx, -18, -14, 36, 44, 16, face);
+  for (const offset of [-16, 0, 16]) {
+    roundRect(ctx, offset - 12, offset === 0 ? -31 : -25, 24, 21, 10, wool);
+  }
+  for (const eye of [-9, 9]) {
+    roundRect(ctx, eye - 4, 0, 8, 8, 4, '#fffaf0');
+    ctx.fillStyle = '#181717';
+    ctx.fillRect(eye - 2, 2, 4, 5);
+  }
+  roundRect(ctx, -10, 15, 20, 10, 5, '#ab7b67');
+  ctx.restore();
+}
+
+function drawOliveHarvester(ctx, x, tilt) {
+  ctx.save();
+  ctx.translate(x, -91);
+  ctx.rotate(tilt);
+  const red = '#d92421';
+  const metal = '#242325';
+  line(ctx, '#742525', 10, 0, 0, 0, -117);
+  line(ctx, red, 6, 0, 0, 0, -117);
+  line(ctx, '#ff997c', 2, -2, -12, -2, -110);
+  line(ctx, metal, 9, -27, -122, 27, -122);
+  roundRect(ctx, -10, -132, 20, 22, 4, red, metal);
+  for (const hub of [-27, 27]) {
+    ctx.save();
+    ctx.translate(hub, -122);
+    for (let i = 0; i < 10; i++) {
+      ctx.rotate(Math.PI / 5);
+      line(ctx, red, 4, 0, -8, 0, -26);
+      line(ctx, metal, 6, 0, 0, 0, -12);
+    }
+    roundRect(ctx, -8, -8, 16, 16, 8, metal);
+    roundRect(ctx, -3, -3, 6, 6, 3, red);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawCargo(ctx, car, facingDriver) {
+  if (car.oliveHarvester) {
+    drawOliveHarvester(ctx, -28, -.24);
+    drawOliveHarvester(ctx, 44, .18);
+  } else if (facingDriver) {
+    drawSheep(ctx, -75, -164, -.38);
+    drawSheep(ctx, 73, -161, .38);
+  } else {
+    drawSheep(ctx, -40, -151, -.15);
+    drawSheep(ctx, 31, -138, .13);
+  }
+}
+
+function drawPickup(ctx, car, facingDriver) {
+  ctx.scale(.01, .01);
+  if (facingDriver) drawCargo(ctx, car, facingDriver);
+  ctx.fillStyle = '#242421';
+  ctx.fillRect(-94, -53, 31, 53);
+  ctx.fillRect(63, -53, 31, 53);
+  ctx.fillRect(-109, -123, 218, 13);
+  polygon(ctx, car.paint, [[-98, -32], [-98, -95], [-83, -106], [-69, -166],
+    [69, -166], [83, -106], [98, -95], [98, -32]]);
+  polygon(ctx, '#2b4142', [[-74, -111], [-63, -157], [63, -157], [74, -111]]);
+  polygon(ctx, '#829796', [[-62, -155], [23, -155], [-25, -136], [-67, -135]]);
+  line(ctx, '#fbe2b8', 4, -68, -165, 68, -165);
+  if (facingDriver) {
+    ctx.fillStyle = '#292e2c';
+    ctx.fillRect(-88, -85, 176, 38);
+    ctx.fillStyle = '#fff0bd';
+    ctx.fillRect(-85, -81, 37, 22);
+    ctx.fillRect(48, -81, 37, 22);
+    for (const y of [-76, -67, -58]) line(ctx, '#969188', 3, -40, y, 40, y);
+  } else {
+    // Keep the cargo between the cab rack and the tailgate.
+    ctx.fillStyle = '#31322b';
+    ctx.fillRect(-86, -150, 172, 8);
+    for (const x of [-86, 78]) ctx.fillRect(x, -150, 8, 57);
+    ctx.fillRect(-96, -104, 192, 22);
+    drawCargo(ctx, car, facingDriver);
+    ctx.fillStyle = car.paint;
+    ctx.fillRect(-98, -91, 196, 55);
+    line(ctx, '#ffe4bd', 4, -96, -90, 96, -90);
+    line(ctx, '#242624', 6, -14, -77, 14, -77);
+    ctx.fillStyle = '#bc3d29';
+    ctx.fillRect(-96, -86, 21, 43);
+    ctx.fillRect(75, -86, 21, 43);
+    line(ctx, '#6d665c', 3, -71, -48, 71, -48);
+  }
+  ctx.fillStyle = '#353630';
+  ctx.fillRect(-99, -42, 198, 16);
+  ctx.fillStyle = '#f6dfb4';
+  ctx.fillRect(-23, -42, 46, 12);
+}
+
+function drawTrafficCar(ctx, x, y, scale, car, facingDriver) {
   if (scale < .52) return;
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.scale(scale, scale);
   ctx.fillStyle = '#211e1d70';
   ctx.fillRect(-1.05, -.13, 2.1, .2);
+  if (car.pickup) {
+    drawPickup(ctx, car, facingDriver);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = '#232525';
   ctx.fillRect(-.88, -.34, .27, .33);
   ctx.fillRect(.61, -.34, .27, .33);
   polygon(ctx, car.paint, [[-.91, -.2], [-.91, -.57], [-.69, -.77], [-.46, -1.22], [.5, -1.22], [.74, -.79], [.91, -.59], [.91, -.2]]);
   polygon(ctx, '#425557', [[-.57, -.78], [-.39, -1.12], [.42, -1.12], [.59, -.78]]);
   line(ctx, '#f8dad679', .05, -.43, -1.09, .39, -1.09);
-  ctx.fillStyle = car.direction < 0 ? '#ffeead' : '#ff6850';
+  ctx.fillStyle = facingDriver ? '#ffeead' : '#ff6850';
   ctx.fillRect(-.83, -.57, .33, .13);
   ctx.fillRect(.5, -.57, .33, .13);
   ctx.fillStyle = '#30302c';
@@ -146,17 +257,18 @@ function drawTrafficCar(ctx, x, y, scale, car) {
   ctx.restore();
 }
 
-function drawRoad(ctx, state, traffic, track) {
+function drawRoad(ctx, state, traffic, track, rearView = false) {
   const { bend, elevation, halfWidth, length, tint } = track;
+  const direction = rearView ? -1 : 1;
   const heading = slopeAt(bend, state.z);
   const roadSlope = slopeAt(elevation, state.z);
-  const horizon = 94 + roadSlope * 124;
+  const horizon = 94 + direction * roadSlope * 124;
   const originX = bend(state.z) + state.lateral;
   const originY = elevation(state.z);
 
   function project(z) {
     const distance = z - state.z;
-    const scale = FOCAL_LENGTH / distance;
+    const scale = direction * FOCAL_LENGTH / distance;
     return {
       z, scale,
       x: VIEW_WIDTH / 2 + (bend(z) - originX - heading * distance) * scale,
@@ -166,12 +278,15 @@ function drawRoad(ctx, state, traffic, track) {
 
   drawScenery(ctx, heading, horizon, tint);
   const spans = [];
-  let previous = project(state.z + .9);
+  let previous = project(state.z + direction * .9);
   // The cliff can remain visible beside a bend even when the road disappears behind a crest.
   const coast = [previous];
   let crest = previous.y;
-  for (let z = (Math.floor(state.z / 3) + 1) * 3; z < state.z + 410; z += 3) {
-    if (z - state.z < 1) continue;
+  const firstSection = Math.floor(direction * state.z / 3) + 1;
+  const range = rearView ? 120 : 410;
+  for (let section = firstSection; section * 3 < direction * state.z + range; section++) {
+    const z = direction * section * 3;
+    if (Math.abs(z - state.z) < 1) continue;
     const next = project(z);
     coast.push(next);
     if (next.y < crest) {
@@ -195,7 +310,7 @@ function drawRoad(ctx, state, traffic, track) {
   drawCoastalBank(ctx, coast, right, horizon + SEA_HORIZON_OFFSET);
   for (let index = spans.length - 1; index >= 0; index--) {
     const { near, far } = spans[index];
-    const section = Math.floor((far.z - .1) / 3);
+    const section = Math.floor((Math.max(near.z, far.z) - .1) / 3);
     const stripe = section % 2;
     strip(ctx, stripe ? '#827d60' : '#868064', near, far, -70, left, -10, 0, .8);
     strip(ctx, stripe ? '#ac997c' : '#a79577', near, far, left - 2.7, right + 1.9, -.15, .16, .8);
@@ -204,7 +319,7 @@ function drawRoad(ctx, state, traffic, track) {
     strip(ctx, '#beb5a0', near, far, right - .22, right - .13);
     if (section % 4 < 2) strip(ctx, '#e9cfa2', near, far, -.065, .065);
 
-    for (let row = 0; row < 2; row++) {
+    for (let row = 0; !rearView && row < 2; row++) {
       const from = Math.max(near.z, finish - 2 + row);
       const to = Math.min(far.z, finish - 1 + row);
       if (from >= to) continue;
@@ -231,11 +346,11 @@ function drawRoad(ctx, state, traffic, track) {
 
     if (section % 9 === 0) drawRock(ctx, far.x - (7 + section % 7) * far.scale, far.y - .85 * far.scale, far.scale, section % 2);
     if (section % 10 === 3 || section % 17 === 7) drawTree(ctx, far.x - (8 + section % 8) * far.scale, far.y - .85 * far.scale, far.scale, section % 2);
-    if (section % 55 === 8) drawChevrons(ctx, far.x + (right + 1.42) * far.scale, far.y + far.scale * .12, far.scale, Math.sign(slopeAt(bend, far.z + 12) - slopeAt(bend, far.z)) || -1);
+    if (!rearView && section % 55 === 8) drawChevrons(ctx, far.x + (right + 1.42) * far.scale, far.y + far.scale * .12, far.scale, Math.sign(slopeAt(bend, far.z + 12) - slopeAt(bend, far.z)) || -1);
     for (const car of traffic) {
-      if (car.z < near.z || car.z >= far.z) continue;
+      if (direction * (car.z - near.z) < 0 || direction * (car.z - far.z) >= 0) continue;
       const p = project(car.z);
-      drawTrafficCar(ctx, p.x + car.lane * p.scale, p.y, p.scale, car);
+      drawTrafficCar(ctx, p.x + car.lane * p.scale, p.y, p.scale, car, car.direction !== direction);
     }
   }
 }

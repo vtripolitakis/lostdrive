@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lost Drive</title>
+  <title>Lost Drive - VOAK Edition</title>
   <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
   <main>
     <header>
-      <h1>Lost <span>Drive</span></h1>
+      <h1>Lost <span>Drive</span> <small>- VOAK Edition</small></h1>
       <div class="actions">
         <button id="restart" class="secondary" type="button" aria-label="Επαναφορά διαδρομής" title="Επαναφορά (R)">↺</button>
         <button id="toggle" type="button">Εκκίνηση</button>
@@ -18,10 +18,11 @@
     <div class="track-picker">
       <label for="track">Πίστα</label>
       <select id="track"></select>
+      <button data-control="horn" type="button" aria-keyshortcuts="H" title="Κόρνα (H)">Κόρνα</button>
       <button id="sound" type="button" aria-label="Ήχος παιχνιδιού" aria-pressed="true">Ήχος</button>
     </div>
     <section class="frame" aria-label="Θέση οδηγού">
-      <canvas id="view" width="960" height="540" aria-label="Δρόμος και ταμπλό του φανταστικού Vela 82 GT"></canvas>
+      <canvas id="view" width="960" height="540" aria-label="Δρόμος και ταμπλό του φανταστικού MADA 82 GT"></canvas>
       <div class="run">
         <span id="trip"></span>
         <span id="clock" role="timer" aria-label="Χρόνος που απομένει"></span>
@@ -43,7 +44,7 @@
         <button data-shift="1" aria-label="Ανέβασε σχέση">+</button>
       </div>
     </div>
-    <p class="keys"><kbd>↑↓</kbd> Γκάζι / φρένο <span>·</span> <kbd>←→</kbd> Τιμόνι <span>·</span> <kbd>Q E</kbd> Σχέσεις <span>·</span> <kbd>Space</kbd> Παύση</p>
+    <p class="keys"><kbd>↑↓</kbd> Γκάζι / φρένο <span>·</span> <kbd>←→</kbd> Τιμόνι <span>·</span> <kbd>Q E</kbd> Σχέσεις <span>·</span> <kbd>H</kbd> Κόρνα <span>·</span> <kbd>Space</kbd> Παύση</p>
   </main>
   <script defer src="src/drawing.js"></script>
   <script defer src="src/tracks.js"></script>
