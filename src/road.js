@@ -125,6 +125,77 @@ function drawChevrons(ctx, x, y, scale, direction) {
   ctx.restore();
 }
 
+function drawBollard(ctx, { x, y, scale }) {
+  const width = Math.max(.8, .115 * scale);
+  ctx.fillStyle = '#352f294d';
+  ctx.fillRect(x - width, y - .035 * scale, width * 3.2, .07 * scale);
+  ctx.fillStyle = '#ac3d17';
+  ctx.fillRect(x - width, y - .065 * scale, width * 2, .075 * scale);
+  ctx.fillStyle = '#ff6418';
+  ctx.fillRect(x - width / 2, y - .88 * scale, width, .82 * scale);
+  if (scale < 5) return;
+  ctx.fillStyle = '#ffac50';
+  ctx.fillRect(x - width / 2, y - .88 * scale, width * .28, .81 * scale);
+  ctx.fillStyle = '#fff6db';
+  for (const height of [.78, .59, .4]) {
+    ctx.fillRect(x - width / 2, y - height * scale, width, .085 * scale);
+  }
+}
+
+function drawShrine(ctx, x, y, scale, copper) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale / 100, scale / 100);
+  const roof = copper ? '#468079' : '#c15632';
+  const shadow = copper ? '#254a4c' : '#753b29';
+  const stone = copper ? '#dcc7a5' : '#ffe4b2';
+  const dark = '#453328';
+
+  // Stepped limestone plinth and the shaded side of the masonry.
+  ctx.fillStyle = '#33271c52';
+  ctx.fillRect(-48, -5, 120, 10);
+  ctx.fillStyle = '#94785e';
+  ctx.fillRect(-46, -15, 92, 15);
+  ctx.fillRect(-31, -95, 62, 85);
+  ctx.fillStyle = stone;
+  ctx.fillRect(-46, -15, 75, 12);
+  ctx.fillRect(-31, -92, 47, 76);
+  for (let row = 0; row < 4; row++) {
+    const top = -88 + row * 18;
+    line(ctx, '#b89973', 2, -31, top, 16, top);
+    const joint = row % 2 ? -17 : 1;
+    line(ctx, '#b89973', 2, joint, top, joint, top + 18);
+  }
+  ctx.fillStyle = '#ab8764';
+  ctx.fillRect(-44, -173, 90, 81);
+  ctx.fillStyle = stone;
+  ctx.fillRect(-44, -173, 72, 81);
+  ctx.fillRect(-51, -102, 102, 10);
+  ctx.fillStyle = shadow;
+  ctx.fillRect(-51, -94, 102, 5);
+
+  // Recessed arch with an icon and a lit oil lamp.
+  roundRect(ctx, -35, -164, 54, 72, 26, '#b88d5b');
+  roundRect(ctx, -30, -159, 44, 66, 21, dark);
+  ctx.fillStyle = dark;
+  ctx.fillRect(-30, -129, 44, 27);
+  roundRect(ctx, -20, -151, 24, 29, 4, '#dfad52');
+  roundRect(ctx, -15, -146, 14, 14, 7, '#8a4c2b');
+  ctx.fillStyle = '#9b3824';
+  ctx.fillRect(-17, -131, 18, 8);
+  roundRect(ctx, -6, -117, 13, 14, 5, '#eb541e');
+  roundRect(ctx, -3, -122, 7, 11, 3, '#ffe37b');
+
+  // A low gable with an overhanging tiled roof and iron cross.
+  polygon(ctx, stone, [[-44, -171], [-8, -203], [28, -171]]);
+  polygon(ctx, shadow, [[-8, -210], [13, -210], [55, -171], [34, -171]]);
+  polygon(ctx, roof, [[-57, -172], [-8, -214], [41, -172], [32, -165], [-8, -198], [-48, -165]]);
+  line(ctx, '#ffd79c', 3, -56, -172, -8, -213);
+  line(ctx, dark, 6, -8, -211, -8, -249);
+  line(ctx, dark, 6, -23, -236, 7, -236);
+  ctx.restore();
+}
+
 function drawSheep(ctx, x, y, tilt) {
   ctx.save();
   ctx.translate(x, y);
@@ -317,7 +388,15 @@ function drawRoad(ctx, state, traffic, track, rearView = false) {
     strip(ctx, stripe ? '#77736c' : '#74716b', near, far, left, right, 0, 0, .8);
     strip(ctx, '#bcb29c', near, far, left + .13, left + .22);
     strip(ctx, '#beb5a0', near, far, right - .22, right - .13);
-    if (section % 4 < 2) strip(ctx, '#e9cfa2', near, far, -.065, .065);
+    const metres = far.z - ROUTE_START;
+    const midpoint = (near.z + far.z) / 2 - ROUTE_START;
+    if (track.bollards.some(([start, end]) => midpoint >= start && midpoint < end)) {
+      strip(ctx, '#f4dfb6', near, far, -.23, -.13);
+      strip(ctx, '#f4dfb6', near, far, .13, .23);
+      if (metres % 6 === 0) drawBollard(ctx, far);
+    } else if (section % 4 < 2) {
+      strip(ctx, '#e9cfa2', near, far, -.065, .065);
+    }
 
     for (let row = 0; !rearView && row < 2; row++) {
       const from = Math.max(near.z, finish - 2 + row);
@@ -329,6 +408,12 @@ function drawRoad(ctx, state, traffic, track, rearView = false) {
         const color = (row + column) % 2 ? '#343332' : '#f5e4c5';
         strip(ctx, color, nearEdge, farEdge, lerp(left, right, column / 10), lerp(left, right, (column + 1) / 10));
       }
+    }
+
+    const shrineSide = track.shrines[metres];
+    if (shrineSide) {
+      const x = far.x + shrineSide * (halfWidth + 1.45) * far.scale;
+      drawShrine(ctx, x, far.y + shrineSide * .1 * far.scale, far.scale, metres % 2 === 0);
     }
 
     const nearRail = near.x + (right + .84) * near.scale;
