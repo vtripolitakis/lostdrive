@@ -19,6 +19,11 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 h1 { margin: 0; font: 600 clamp(1.65rem, 3.8vw, 3.1rem)/1 Georgia, serif; letter-spacing: -.051em; }
 h1 span { color: var(--accent); font-style: italic; }
 h1 small { display: inline-block; font-size: .72em; letter-spacing: -.025em; white-space: nowrap; }
+.use-badge { margin: 0 auto 0 0; color: var(--accent); font-size: .72rem; font-weight: 700; text-align: center; }
+.use-notice { padding: .7em .85em; border-left: 3px solid var(--accent); background: #ffffff0a; }
+.use-footer { margin: 12px 0 0; color: var(--dim); font-size: .75rem; text-align: center; }
+.credits { margin: 6px 0 12px; color: var(--dim); font-size: .75rem; text-align: center; }
+.credits a { color: inherit; }
 .actions, .control-group { display: flex; gap: 8px; }
 button, select { font: 600 .84rem system-ui, sans-serif; }
 button {
@@ -137,8 +142,10 @@ kbd { font: 600 .78rem ui-monospace, monospace; color: var(--paper); margin-righ
 @media (pointer: coarse), (max-width: 740px) { .controls { display: flex; } }
 @media (max-width: 550px) {
   main { width: calc(100% - 22px); padding-top: 20px; }
-  header { gap: 8px; margin-bottom: 12px; }
+  header { flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   h1 { font-size: clamp(1.2rem, 6vw, 2rem); }
+  .use-badge { order: 3; flex-basis: 100%; max-width: none; margin: 0; font-size: .63rem; line-height: 1.25; text-align: left; }
+  header .actions { order: 2; }
   .actions, .control-group { gap: 5px; }
   button { padding: 0 9px; min-width: 36px; }
   .keys { display: none; }
